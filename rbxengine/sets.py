@@ -1,0 +1,355 @@
+"""Locations built from Roblox-style parts. Each builder returns a Set:
+
+    verts        opaque mesh (cached as a static)
+    trans        translucent mesh (glass, water) or None
+    env          sky / light / fog for the chosen time of day
+    marks        named spots {name: (x, y, z)} actors can stand on (y = floor height)
+    cam_yaw      (min, max) allowed camera azimuth in degrees, 0 = camera on +z looking -z.
+                 Interiors have their open 4th wall on +z, so cameras stay on that side.
+
+Time of day: "day", "sunset", "night".
+"""
+import numpy as np
+from .core import part, ball, cat, box, translate, rot_y
+
+TIMES = {
+    "day": dict(zenith=(0.28, 0.55, 0.98), horizon=(0.72, 0.86, 1.0), below=(0.6, 0.72, 0.85),
+                sun_dir=(0.45, 0.75, 0.35), sun_vis=1.0, moon_vis=0.0, stars=0.0, clouds=0.55,
+                cloud_lit=(1.0, 1.0, 1.0), cloud_dark=(0.85, 0.9, 0.98),
+                sun=(1.0, 0.96, 0.9), ambient=(0.78, 0.80, 0.86), fog=(0.75, 0.86, 1.0), exposure=1.0),
+    "sunset": dict(zenith=(0.25, 0.25, 0.62), horizon=(1.0, 0.6, 0.35), below=(0.6, 0.42, 0.45),
+                   sun_dir=(0.8, 0.2, 0.4), sun_vis=1.0, moon_vis=0.0, stars=0.05, clouds=0.5,
+                   cloud_lit=(1.0, 0.75, 0.55), cloud_dark=(0.6, 0.45, 0.6),
+                   sun=(1.0, 0.75, 0.55), ambient=(0.66, 0.6, 0.7), fog=(0.95, 0.68, 0.55), exposure=1.05),
+    "night": dict(zenith=(0.02, 0.03, 0.12), horizon=(0.10, 0.12, 0.30), below=(0.05, 0.06, 0.15),
+                  sun_dir=(-0.3, 0.6, 0.4), sun_vis=0.0, moon_vis=1.0, stars=1.0, clouds=0.0,
+                  cloud_lit=(0.4, 0.4, 0.6), cloud_dark=(0.1, 0.1, 0.2),
+                  sun=(0.45, 0.5, 0.8), ambient=(0.42, 0.45, 0.66), fog=(0.06, 0.07, 0.16), exposure=1.25),
+}
+INDOOR_LIGHT = {"day": dict(sun=(0.95, 0.92, 0.86), ambient=(0.86, 0.86, 0.9), exposure=1.0),
+                "sunset": dict(sun=(1.0, 0.78, 0.6), ambient=(0.78, 0.72, 0.78), exposure=1.0),
+                "night": dict(sun=(0.65, 0.62, 0.8), ambient=(0.55, 0.55, 0.72), exposure=1.15)}
+
+
+def env_for(time, indoor=False, fog=(70.0, 260.0)):
+    e = dict(TIMES[time])
+    if indoor:
+        e.update(INDOOR_LIGHT[time])
+        e["sun_dir"] = (0.35, 0.8, 0.45)
+    sky = {k: e[k] for k in ("zenith", "horizon", "below", "sun_dir", "sun_vis", "moon_vis", "stars", "clouds",
+                             "cloud_lit", "cloud_dark")}
+    sky["sun_size"] = 0.05
+    light = dict(dir=e["sun_dir"], sun=e["sun"], ambient=e["ambient"], exposure=e["exposure"], sun_power=0.5)
+    return dict(sky=sky, light=light, fog=dict(color=e["fog"], start=fog[0], end=fog[1]))
+
+
+class Set:
+    def __init__(self, name, verts, trans, env, marks, cam_yaw=(-180, 180), indoor=False):
+        self.name, self.verts, self.trans, self.env, self.marks = name, verts, trans, env, marks
+        self.cam_yaw, self.indoor = cam_yaw, indoor
+
+
+# ------------------------------------------------------------------ helpers
+def tiled(x0, z0, x1, z1, y, tile, step=4.0, th=0.4):
+    out = []
+    x = x0
+    while x < x1 - 1e-6:
+        z = z0
+        w = min(step, x1 - x)
+        while z < z1 - 1e-6:
+            d = min(step, z1 - z)
+            out.append(part((x + w / 2, y - th / 2, z + d / 2), (w, th, d), tile))
+            z += step
+        x += step
+    return cat(out)
+
+
+def wall_strip(x0, x1, z, h, tile, step=4.0, th=0.6, y0=0.0, axis="x"):
+    out = []
+    a = x0
+    while a < x1 - 1e-6:
+        w = min(step, x1 - a)
+        c = a + w / 2
+        if axis == "x":
+            out.append(part((c, y0 + h / 2, z), (w, h, th), tile))
+        else:
+            out.append(part((z, y0 + h / 2, c), (th, h, w), tile))
+        a += step
+    return cat(out)
+
+
+def room_shell(w=26, d=22, h=11, floor="m_wood_floor", wall="m_wallpaper", window="m_window", door=True):
+    x0, x1, z0, z1 = -w / 2, w / 2, -d / 2, d / 2
+    v = [tiled(x0, z0, x1, z1, 0.0, floor),
+         wall_strip(x0, x1, z0, h, wall, step=w / 6),
+         wall_strip(z0, z1, x0, h, wall, step=d / 5, axis="z"),
+         wall_strip(z0, z1, x1, h, wall, step=d / 5, axis="z"),
+         part((0, h + 0.3, 0), (w, 0.6, d), "white"),
+         part((0, 0.4, z0 + 0.4), (w, 0.8, 0.3), "white")]           # skirting
+    v.append(part((-w * 0.22, h * 0.55, z0 + 0.33), (5, 4.5, 0.2), window))
+    if door:
+        v.append(part((w * 0.3, 3.6, z0 + 0.33), (3.6, 7.2, 0.25), "m_door"))
+    return v
+
+
+def tree(x, z, h=6, leaf="green", s=1.0):
+    return cat([part((x, h / 2, z), (1.2 * s, h, 1.2 * s), "brown"),
+                ball((x, h + 1.4 * s, z), 2.6 * s, leaf)])
+
+
+def house(x, z, w=14, d=12, h=9, wall="m_brick", roof="m_roof", yaw=0.0, lit=False, night=False):
+    m = translate(x, 0, z) @ rot_y(yaw)
+    win = "m_window_lit" if lit else ("m_window_night" if night else "m_window")
+    parts = [box((w, h, d), wall, matrix=m, offset=(0, h / 2, 0)),
+             box((w + 1.2, 1.2, d + 1.2), roof, matrix=m, offset=(0, h + 0.6, 0)),
+             box((w * 0.7, 1.6, d * 0.7), roof, matrix=m, offset=(0, h + 2.0, 0)),
+             box((3.2, 6.4, 0.3), "m_door", matrix=m, offset=(0, 3.2, d / 2 + 0.1))]
+    for sx in (-1, 1):
+        parts.append(box((3.6, 3.2, 0.3), win, matrix=m, offset=(sx * w * 0.3, h * 0.55, d / 2 + 0.1)))
+    return cat(parts)
+
+
+def lamp(x, z, night=False):
+    return cat([part((x, 4, z), (0.5, 8, 0.5), "dark_gray"),
+                part((x, 8.3, z), (1.4, 0.8, 1.4), "yellow" if night else "light_gray", emissive=0.9 if night else 0.0)])
+
+
+def car(x, z, col="red", yaw=0.0):
+    m = translate(x, 0, z) @ rot_y(yaw)
+    out = [box((4.2, 1.6, 8.0), col, matrix=m, offset=(0, 1.5, 0)),
+           box((3.8, 1.5, 4.2), "m_window", matrix=m, offset=(0, 3.0, -0.4))]
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            out.append(box((0.8, 1.4, 1.4), "black", matrix=m, offset=(sx * 2.0, 0.7, sz * 2.6)))
+    return cat(out)
+
+
+# ------------------------------------------------------------------ interiors
+def bedroom(time="day"):
+    night = time == "night"
+    v = room_shell(wall="m_wall_blue", window="m_window_night" if night else "m_window")
+    v += [part((-8, 1.0, -6), (7, 2.0, 10), "white"),                    # bed
+          part((-8, 2.1, -4.5), (7.1, 0.4, 7.2), "m_blanket"),
+          part((-8, 2.4, -9.6), (6, 0.9, 1.6), "white"),                  # pillow
+          part((-8, 2.6, -10.6), (7.2, 5.2, 0.8), "dark_wood"),           # headboard
+          part((9.5, 2.0, -9.6), (5, 4, 2), "wood"),                      # desk
+          part((9.5, 4.7, -10.2), (3.2, 2.2, 0.3), "m_tv", emissive=0.35),
+          part((-1, 3.2, -10.5), (4, 6.4, 1.4), "m_bookshelf"),
+          part((2, 0.05, 1), (9, 0.1, 6), "lavender")]                    # rug
+    return Set("bedroom", cat(v), None, env_for(time, indoor=True), dict(
+        center=(0, 0, 0), a=(-2.5, 0, 1.5), b=(2.5, 0, 1.5), bed=(-8, 2.3, -5), desk=(9.5, 0, -6.5),
+        door=(7.8, 0, -8.5), window=(-5.7, 0, -8.5)), cam_yaw=(-70, 70), indoor=True)
+
+
+def kitchen(time="day"):
+    v = room_shell(floor="m_tiles", wall="white", window="m_window_night" if time == "night" else "m_window")
+    v += [part((-4, 2.0, -9.5), (14, 4, 2.6), "wood"), part((-4, 4.1, -9.5), (14.2, 0.3, 2.8), "light_gray"),
+          part((7.5, 4.5, -9.6), (4, 9, 2.6), "m_fridge"),
+          part((0, 2.4, 1.5), (8, 0.4, 5), "wood"),                       # table
+          *[part((sx * 3.4, 1.1, 1.5 + sz * 2.0), (0.4, 2.2, 0.4), "dark_wood") for sx in (-1, 1) for sz in (-1, 1)],
+          part((-6, 1.5, 1.5), (2.2, 0.4, 2.2), "red"), part((6, 1.5, 1.5), (2.2, 0.4, 2.2), "red")]
+    return Set("kitchen", cat(v), None, env_for(time, indoor=True), dict(
+        center=(0, 0, 4), a=(-3, 0, 5), b=(3, 0, 5), table=(0, 2.6, 1.5), fridge=(7.5, 0, -7.0),
+        seat_l=(-6, 0, 1.5), seat_r=(6, 0, 1.5), door=(7.8, 0, -8.5)), cam_yaw=(-70, 70), indoor=True)
+
+
+def living_room(time="day"):
+    v = room_shell(wall="m_wallpaper", window="m_window_night" if time == "night" else "m_window")
+    v += [part((0, 1.0, -7), (12, 2, 4), "navy"), part((0, 2.8, -8.6), (12, 3.6, 1), "navy"),     # sofa
+          part((-6.5, 1.8, -7), (1, 3.6, 4), "navy"), part((6.5, 1.8, -7), (1, 3.6, 4), "navy"),
+          part((0, 1.1, -1.5), (6, 0.3, 3), "dark_wood"),
+          part((9.5, 4.5, -2), (0.4, 4.2, 7), "m_tv", emissive=0.4),
+          part((9.8, 1.5, -2), (1.4, 3, 6), "dark_wood"),
+          part((-10, 0.05, 0), (5, 0.1, 5), "beige"),
+          ball((-10.5, 2.5, -8.5), 1.6, "green"), part((-10.5, 0.9, -8.5), (1.6, 1.8, 1.6), "brick")]
+    return Set("living_room", cat(v), None, env_for(time, indoor=True), dict(
+        center=(0, 0, 2), a=(-3, 0, 3), b=(3, 0, 3), sofa=(0, 0, -6.2), sofa_l=(-3, 0, -6.2), sofa_r=(3, 0, -6.2),
+        tv=(8, 0, -2), door=(7.8, 0, -8.5)), cam_yaw=(-70, 70), indoor=True)
+
+
+def classroom(time="day"):
+    v = room_shell(w=30, d=26, floor="m_tiles", wall="beige", window="m_window")
+    v += [part((0, 5.5, -12.6), (14, 5, 0.3), "m_chalkboard"), part((0, 2.2, -9), (6, 0.4, 3), "dark_wood"),
+          part((0, 1.0, -9), (5.6, 2.0, 2.6), "wood")]
+    for row in range(3):
+        for col in range(4):
+            x, z = -9 + col * 6, -3 + row * 5
+            v += [part((x, 2.0, z), (3.4, 0.3, 2.4), "wood"), part((x, 1.0, z), (0.4, 2.0, 0.4), "gray"),
+                  part((x, 0.9, z + 1.9), (2, 0.3, 1.6), "blue")]
+    return Set("classroom", cat(v), None, env_for(time, indoor=True), dict(
+        center=(0, 0, 5), a=(-3, 0, 6), b=(3, 0, 6), teacher=(0, 0, -7), desk1=(-3, 0, 4.9), desk2=(3, 0, 4.9),
+        board=(0, 0, -11), door=(9, 0, -10.5)), cam_yaw=(-70, 70), indoor=True)
+
+
+def hallway(time="day"):
+    v = [tiled(-6, -30, 6, 10, 0, "m_tiles"), part((0, 10.3, -10), (12, 0.6, 40), "white")]
+    for side in (-1, 1):
+        v.append(wall_strip(-30, 10, side * 6, 10, "beige", step=5, axis="z"))
+        for i in range(10):
+            v.append(part((side * 5.5, 3.5, -28 + i * 3.6), (0.8, 7, 3.2), "m_locker"))
+    v.append(part((0, 5, -30), (12, 10, 0.6), "beige"))
+    v.append(part((0, 8.5, -29.6), (3, 1.2, 0.2), "m_sign_exit", emissive=0.6))
+    return Set("hallway", cat(v), None, env_for(time, indoor=True), dict(
+        center=(0, 0, 0), a=(-2, 0, 0), b=(2, 0, 0), far=(0, 0, -22), mid=(0, 0, -10)), cam_yaw=(-35, 35), indoor=True)
+
+
+def hospital(time="day"):
+    v = room_shell(floor="m_tiles", wall="mint", window="m_window_night" if time == "night" else "m_window")
+    v += [part((-6, 1.6, -5), (5, 1.2, 10), "white"), part((-6, 2.3, -4), (5.1, 0.3, 7), "sky"),
+          part((-6, 2.6, -9.2), (4, 0.8, 1.4), "white"),
+          part((1, 4.5, -9.8), (2.6, 3, 1), "dark_gray"), part((1, 4.5, -9.25), (2.2, 2.4, 0.1), "neon_green", emissive=0.7),
+          part((1, 1.5, -9.8), (0.3, 3, 0.3), "silver")]
+    return Set("hospital", cat(v), None, env_for(time, indoor=True), dict(
+        center=(0, 0, 2), a=(-2, 0, 3), b=(3, 0, 3), bed=(-6, 2.4, -5), bedside=(-2.5, 0, -4), door=(7.8, 0, -8.5)),
+        cam_yaw=(-70, 70), indoor=True)
+
+
+def store(time="day"):
+    v = room_shell(w=32, d=26, floor="m_tiles", wall="white", window="m_window")
+    for i, x in enumerate((-10, -3, 4)):
+        v.append(part((x, 2.8, -4), (2.2, 5.6, 14), "light_gray"))
+        for yy in (1.2, 2.8, 4.4):
+            for j in range(6):
+                c = ("red", "yellow", "blue", "green", "orange", "pink")[(i + j) % 6]
+                v.append(part((x + 1.25, yy + 0.4, -10 + j * 2.3), (0.4, 0.8, 1.6), c))
+    v += [part((11, 2.0, 4), (4, 4, 8), "dark_gray"), part((11, 4.2, 4), (4.2, 0.3, 8.2), "light_gray")]
+    return Set("store", cat(v), None, env_for(time, indoor=True), dict(
+        center=(0, 0, 6), a=(-3, 0, 7), b=(3, 0, 7), register=(8.5, 0, 4), aisle=(0.5, 0, -2)), cam_yaw=(-70, 70), indoor=True)
+
+
+# ------------------------------------------------------------------ exteriors
+def street(time="day"):
+    night = time == "night"
+    v = [tiled(-60, -60, 60, 60, -0.01, "m_grass", step=12, th=0.3),
+         tiled(-60, -4, 60, 4, 0.05, "m_road", step=8),
+         tiled(-60, -9, 60, -4, 0.35, "m_sidewalk", step=5), tiled(-60, 4, 60, 9, 0.35, "m_sidewalk", step=5)]
+    cols = ("m_brick", "cream", "sky", "peach", "mint", "lavender")
+    for i, x in enumerate(range(-44, 45, 22)):
+        v.append(house(x, -18, wall=cols[i % len(cols)], lit=night and i % 2 == 0, night=night))
+        v.append(house(x + 11, 20, wall=cols[(i + 3) % len(cols)], yaw=np.pi, lit=night and i % 2 == 1, night=night))
+        v.append(lamp(x + 6, -8.2, night))
+        v.append(tree(x - 9, -10.5))
+    v.append(car(14, -1.8, "red", np.pi / 2))
+    v.append(car(-20, 2.0, "blue", -np.pi / 2))
+    return Set("street", cat(v), None, env_for(time), dict(
+        center=(0, 0.35, 6.5), a=(-2.5, 0.35, 6.5), b=(2.5, 0.35, 6.5), road=(0, 0.1, 0), house=(0, 0.35, -12),
+        far=(-30, 0.35, 6.5), corner=(25, 0.35, 6.5)))
+
+
+def park(time="day"):
+    v = [tiled(-70, -70, 70, 70, -0.01, "m_grass", step=14, th=0.3)]
+    for x, z, s in ((-14, -12, 1.3), (12, -16, 1.5), (-22, 8, 1.1), (20, 10, 1.2), (0, -30, 1.6), (-34, -20, 1.4),
+                    (34, -26, 1.3)):
+        v.append(tree(x, z, 6 * s, "green" if (x + z) % 3 else "lime", s))
+    v += [part((0, 1.4, -4), (7, 0.3, 2), "wood"), part((0, 2.4, -5), (7, 1.6, 0.3), "wood"),
+          part((-3, 0.7, -4), (0.4, 1.4, 1.8), "dark_gray"), part((3, 0.7, -4), (0.4, 1.4, 1.8), "dark_gray"),
+          tiled(-1.5, -40, 1.5, 40, 0.06, "sand", step=6, th=0.1)]
+    v.append(part((14, 0.08, 4), (10, 0.16, 8), "m_water", alpha=1.0))
+    return Set("park", cat(v), None, env_for(time), dict(
+        center=(0, 0, 3), a=(-2.5, 0, 3), b=(2.5, 0, 3), bench=(0, 0, -3.3), bench_l=(-1.8, 0, -3.3),
+        bench_r=(1.8, 0, -3.3), tree=(-14, 0, -9), pond=(14, 0, 0)))
+
+
+def baseplate(time="day"):
+    """The classic gray Roblox baseplate with a spawn pad: good for 'game' / meta stories."""
+    v = [tiled(-80, -80, 80, 80, 0, "gray", step=16, th=0.6)]
+    v += [part((0, 0.15, -6), (6, 0.3, 6), "light_gray"), part((0, 0.35, -6), (4, 0.2, 4), "blue", emissive=0.2)]
+    for i, (x, z, c) in enumerate(((-18, -20, "red"), (16, -24, "yellow"), (26, 4, "green"), (-28, 6, "blue"))):
+        v.append(part((x, 2, z), (4, 4, 4), c))
+    return Set("baseplate", cat(v), None, env_for(time, fog=(90, 320)), dict(
+        center=(0, 0, 2), a=(-2.5, 0, 2), b=(2.5, 0, 2), spawn=(0, 0.45, -6)))
+
+
+def obby(time="day"):
+    """Floating obstacle-course platforms over a void: falling = danger."""
+    v = []
+    plats = [((0, 0, 0), (10, 1, 10), "lime"), ((0, 1, -14), (5, 1, 5), "yellow"), ((-6, 2.5, -24), (4, 1, 4), "orange"),
+             ((2, 4, -33), (4, 1, 4), "red"), ((8, 5.5, -42), (6, 1, 6), "hot_pink"), ((0, 7, -56), (10, 1, 10), "gold")]
+    for c, s, col in plats:
+        v.append(part((c[0], c[1] - 0.5, c[2]), s, col))
+    v.append(part((-6, 3.6, -24), (4, 0.3, 4), "lava", emissive=0.9))
+    v.append(part((0, 9.5, -59), (3, 5, 0.6), "white"))
+    env = env_for(time, fog=(60, 240))
+    env["sky"]["below"] = (0.35, 0.55, 0.95) if time == "day" else env["sky"]["below"]
+    return Set("obby", cat(v), None, env, dict(
+        center=(0, 0, 2), a=(-2, 0, 2), b=(2, 0, 2), start=(0, 0, 0), p1=(0, 1, -14), p2=(-6, 2.5, -24),
+        p3=(2, 4, -33), p4=(8, 5.5, -42), finish=(0, 7, -56)))
+
+
+def beach(time="day"):
+    v = [tiled(-70, -60, 70, 6, 0, "sand", step=14, th=0.6)]
+    v.append(part((0, -0.2, 40), (160, 0.4, 70), "m_water"))
+    v += [part((-10, 3, -6), (0.5, 6, 0.5), "white"), part((-10, 6.2, -6), (6, 0.4, 6), "red"),
+          part((-10, 0.1, -3), (3, 0.2, 6), "cyan"), tree(18, -14, 8, "green"), tree(-26, -20, 7, "lime")]
+    return Set("beach", cat(v), None, env_for(time), dict(
+        center=(0, 0, 0), a=(-2.5, 0, 0), b=(2.5, 0, 0), towel=(-10, 0.2, -3), water=(0, 0, 8)))
+
+
+def snow_town(time="day"):
+    night = time == "night"
+    v = [tiled(-60, -60, 60, 60, 0, "m_snow", step=12, th=0.6)]
+    for i, x in enumerate(range(-36, 37, 18)):
+        v.append(house(x, -18, wall=("m_brick", "cream", "sky", "peach", "mint")[i % 5], lit=night or i % 2 == 0, night=night))
+        v.append(part((x, 10.3, -18), (15, 0.6, 13), "snow"))
+        v.append(tree(x + 9, -6, 6, "dark_green"))
+    v += [ball((6, 1.4, 0), 1.6, "snow"), ball((6, 3.6, 0), 1.1, "snow"), ball((6, 5.2, 0), 0.8, "snow"),
+          part((6, 5.2, 0.85), (0.2, 0.2, 0.6), "orange")]
+    return Set("snow_town", cat(v), None, env_for(time), dict(
+        center=(0, 0, 4), a=(-2.5, 0, 4), b=(2.5, 0, 4), snowman=(6, 0, 0), house=(0, 0, -11)))
+
+
+def spooky_forest(time="night"):
+    v = [tiled(-70, -70, 70, 70, 0, "dark_green", step=14, th=0.6)]
+    r = np.random.default_rng(7)
+    for _ in range(46):
+        x, z = r.uniform(-60, 60, 2)
+        if abs(x) < 7 and -10 < z < 14:
+            continue
+        h = r.uniform(7, 13)
+        v.append(cat([part((x, h / 2, z), (1.2, h, 1.2), "dark_brown"),
+                      part((x + 1.2, h * 0.7, z), (2.6, 0.5, 0.5), "dark_brown")]))
+    v += [part((0, 0.6, -14), (8, 1.2, 4), "dark_gray"), part((0, 3, -15.5), (2.4, 4.8, 1), "gray")]
+    env = env_for("night" if time != "sunset" else "sunset", fog=(14, 70))
+    env["fog"]["color"] = (0.05, 0.06, 0.1)
+    return Set("spooky_forest", cat(v), None, env, dict(
+        center=(0, 0, 3), a=(-2.5, 0, 3), b=(2.5, 0, 3), grave=(0, 0, -11), deep=(0, 0, -30)))
+
+
+def rooftop(time="sunset"):
+    v = [tiled(-14, -14, 14, 14, 0, "concrete", step=7, th=1.0), part((0, -30, 0), (28, 59, 28), "m_brick")]
+    for s in (-1, 1):
+        v.append(part((s * 14, 0.8, 0), (0.6, 1.6, 28), "dark_gray"))
+        v.append(part((0, 0.8, s * 14), (28, 1.6, 0.6), "dark_gray"))
+    r = np.random.default_rng(3)
+    for i in range(26):
+        ang = i / 26 * 2 * np.pi
+        d = r.uniform(45, 85)
+        hgt = r.uniform(25, 70)
+        v.append(part((np.cos(ang) * d, hgt / 2 - 30, np.sin(ang) * d), (12, hgt, 12),
+                      "m_window_lit" if time == "night" else ("navy", "gray", "dark_gray", "light_gray")[i % 4]))
+    v.append(part((-8, 2.5, -8), (4, 5, 4), "gray"))
+    return Set("rooftop", cat(v), None, env_for(time, fog=(60, 240)), dict(
+        center=(0, 0, 2), a=(-2.5, 0, 2), b=(2.5, 0, 2), edge=(0, 0, 12.5)))
+
+
+def studio(time="day", color="white"):
+    """Seamless empty space: flashbacks, dream scenes, 'the void', title moments."""
+    v = [part((0, -0.3, 0), (300, 0.6, 300), color)]
+    env = env_for("day", indoor=True, fog=(30, 140))
+    c = {"white": (0.96, 0.96, 0.98), "black": (0.04, 0.04, 0.06), "pink": (1.0, 0.75, 0.86),
+         "sky": (0.7, 0.85, 1.0), "lavender": (0.82, 0.76, 0.96)}.get(color, (0.95, 0.95, 0.95))
+    env["sky"].update(zenith=c, horizon=c, below=c, sun_vis=0.0, clouds=0.0, stars=0.0)
+    env["fog"]["color"] = c
+    if color == "black":
+        env["light"].update(ambient=(0.5, 0.5, 0.62), sun=(0.9, 0.9, 1.0))
+    return Set("studio", cat(v), None, env, dict(center=(0, 0, 0), a=(-2.5, 0, 0), b=(2.5, 0, 0)))
+
+
+SETS = {"bedroom": bedroom, "kitchen": kitchen, "living_room": living_room, "classroom": classroom,
+        "hallway": hallway, "hospital": hospital, "store": store, "street": street, "park": park,
+        "baseplate": baseplate, "obby": obby, "beach": beach, "snow_town": snow_town,
+        "spooky_forest": spooky_forest, "rooftop": rooftop, "studio": studio}
+
+
+def build(name, time="day", **kw):
+    return SETS[name](time, **kw) if name != "spooky_forest" else SETS[name](time)

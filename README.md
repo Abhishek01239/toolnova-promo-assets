@@ -53,3 +53,32 @@ A full 50-second Short renders in about 10 minutes on 4 CPU cores.
 4. Anchor every event to narration words with `cue("word")`: actors, `camera(t)`, `frame_spec(t)`,
    `draw_overlay(t)`, `sfx_events()`, `music_sections()`.
 5. Check with `stills`, then run `all`.
+
+---
+
+# Roblox-style story Shorts (`rbxengine/`, `projects/roblox_story/`)
+
+Code-only Roblox-*style* animation for "In this world..." story Shorts (1080×1920): blocky R6-style avatars
+with smooth plastic colours, 16 expressive face decals, hair styles, shirts and accessories; 16 part-built
+locations (bedroom, kitchen, living_room, classroom, hallway, hospital, store, street, park, baseplate, obby,
+beach, snow_town, spooky_forest, rooftop, studio) in day / sunset / night; big one-word captions.
+No Roblox assets, logos or other creators' characters are used. "Roblox" is a trademark of Roblox Corporation;
+this is unofficial fan animation.
+
+| module | what it does |
+|---|---|
+| `rbxengine/textures.py` | 64-px atlas: plastic colours `c_<colour>`, faces `face_<skin>_<expr>`, shirts `shirt|style|col|acc`, pants, materials `m_*` |
+| `rbxengine/core.py` | `box`/`part`, the avatar (poses: walk, arms_up, wave, point, hug, shrug, facepalm, cross_arms, sit, lie, talk, shake, bounce, hold), hair, accessories, props, `RbxRenderer` |
+| `rbxengine/sets.py` | the locations, their named marks and allowed camera sides |
+| `rbxengine/director.py` | the shot-list director: a STORY dict -> frames, captions, music sections, SFX (field reference in its docstring) |
+| `mcengine/tts_natural.py` | natural Kokoro narration; presets `rbx_storyteller` (default), `rbx_bright`, `rbx_female`, `fenrir_michael` |
+
+## New episode
+```bash
+cp -r projects/roblox_story projects/<slug> && cd projects/<slug> && rm -rf assets/* work output
+# edit story.py: META, CAST, LINES, SHOTS, DESCRIPTION, TAGS  (one shot per line or beat)
+python build.py voice                 # narration + word timings
+python build.py stills 1,5,9,13       # check framing (work/stills.png)
+python build.py all                   # audio, video, QC, cover candidates
+```
+A 40-second Short renders in roughly 10–20 minutes on 4 CPU cores.

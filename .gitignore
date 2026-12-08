@@ -3,3 +3,5 @@ __pycache__/
 models/
 output/
 projects/*/work/
+projects/*/work/
+projects/*/output/

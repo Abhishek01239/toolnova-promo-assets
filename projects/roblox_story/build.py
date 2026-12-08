@@ -1,0 +1,188 @@
+"""Build a Roblox-style story Short from story.py.
+
+usage: python build.py [voice] [stills t1,t2,...] [audio] [video] [remux] [qc] [cover] [all]
+  voice   narrate LINES with the natural Kokoro voice -> assets/voice.wav + assets/words.json
+  stills  contact sheet of chosen times -> work/stills.png (fast visual check)
+  audio   music + SFX + voice mix -> work/mix.wav
+  video   render 1080x1920 frames and mux -> output/<slug>.mp4
+  qc      technical QC report + contact sheet -> work/qc_report.json, work/qc_sheet.png
+  cover   candidate cover frames + sheet -> work/covers/ , work/cover_sheet.png (pick one -> output/cover.jpg)
+  all     voice (if missing), audio, video, qc, cover
+Environment: STORY_MODULE (default 'story'), MC_OUTPUT (output folder).
+"""
+import importlib
+import json
+import os
+import subprocess
+import sys
+import time
+
+os.environ.setdefault("MC_STYLE", "classic")      # the Minecraft 'cinematic' grade is not used for Roblox
+import numpy as np                                 # noqa: E402
+from PIL import Image                              # noqa: E402
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", ".."))
+sys.path.insert(0, HERE)
+from mcengine import audio as A                    # noqa: E402
+from mcengine import overlay as ov                 # noqa: E402
+from mcengine import qc                            # noqa: E402
+from mcengine.render import render_video, mux, to_mp3  # noqa: E402
+from rbxengine.director import Director            # noqa: E402
+
+S = importlib.import_module(os.environ.get("STORY_MODULE", "story"))
+OUT = os.environ.get("MC_OUTPUT", os.path.join(HERE, "output"))
+ASSETS = os.path.join(HERE, "assets")
+WORK = os.path.join(HERE, "work")
+W, H, FPS = 1080, 1920, 30
+for d in (OUT, ASSETS, WORK):
+    os.makedirs(d, exist_ok=True)
+VOICE_WAV = os.path.join(ASSETS, "voice.wav")
+WORDS = os.path.join(ASSETS, "words.json")
+
+
+def make_voice():
+    from mcengine.tts_natural import synthesize
+    audio, sr, words = synthesize(S.LINES, voice=S.META.get("voice", "rbx_storyteller"))
+    import soundfile as sf
+    sf.write(VOICE_WAV, audio, sr)
+    json.dump({"words": words, "voice": S.META.get("voice")}, open(WORDS, "w"), indent=1)
+    print(f"voice: {len(audio) / sr:.1f}s, {len(words)} words")
+
+
+def load_words():
+    if not os.path.exists(WORDS):
+        make_voice()
+    return json.load(open(WORDS))["words"]
+
+
+def make_director(words, w=W, h=H):
+    from rbxengine.core import RbxRenderer
+    d = Director(S.STORY, words)
+    r = RbxRenderer(w, h)
+    d.build_static(r)
+    return d, r
+
+
+def zoom_punch(img, z):
+    if z <= 1.001:
+        return img
+    h, w = img.shape[:2]
+    cw, ch = int(w / z), int(h / z)
+    x0, y0 = (w - cw) // 2, (h - ch) // 2
+    return np.asarray(Image.fromarray(img[y0:y0 + ch, x0:x0 + cw]).resize((w, h), Image.BILINEAR))
+
+
+def frame_fn(d, r):
+    def frame(t):
+        img = zoom_punch(r.render(d.frame_spec(t)), d.zoom(t))
+        layer = Image.new("RGBA", (img.shape[1], img.shape[0]), (0, 0, 0, 0))
+        d.draw_overlay(t, layer)
+        return ov.composite(img, layer)
+    return frame
+
+
+def stills(d, r, times):
+    fn = frame_fn(d, r)
+    ims = [Image.fromarray(fn(t)).resize((360, 640)) for t in times]
+    cols = min(6, len(ims))
+    rows = (len(ims) + cols - 1) // cols
+    sheet = Image.new("RGB", (cols * 360, rows * 640))
+    for i, im in enumerate(ims):
+        sheet.paste(im, ((i % cols) * 360, (i // cols) * 640))
+    sheet.save(os.path.join(WORK, "stills.png"))
+    print("saved", os.path.join(WORK, "stills.png"))
+
+
+def build_audio(d):
+    mx = A.Mixer(d.duration)
+    mx.add_voice(0.0, A.load_audio(VOICE_WAV), target_db=-16.0)
+    mx.add_music(A.compose(d.music_sections(), d.duration, bpm=S.META.get("bpm", 104)),
+                 gain_db=S.META.get("music_db", -15.0))
+    for t, name, g, kw in d.sfx_events():
+        mx.add_sfx(t, name, g, **kw)
+    mix = mx.render(duck_db=-9.0)
+    A.write_wav(os.path.join(WORK, "mix_raw.wav"), mix)
+    loudnorm(os.path.join(WORK, "mix_raw.wav"), os.path.join(WORK, "mix.wav"))
+    to_mp3(VOICE_WAV, os.path.join(OUT, "voiceover.mp3"))
+    print("audio done", mix.shape)
+
+
+def loudnorm(src, dst):
+    """Two-pass EBU R128 to -14 LUFS, true peak -1.5 dBFS (YouTube target)."""
+    f = "loudnorm=I=-14:TP=-2.0:LRA=11"
+    r = subprocess.run(["ffmpeg", "-v", "info", "-i", src, "-af", f + ":print_format=json", "-f", "null", "-"],
+                       capture_output=True, text=True).stderr
+    m = json.loads(r[r.rindex("{"):r.rindex("}") + 1])
+    f2 = (f + f":measured_I={m['input_i']}:measured_TP={m['input_tp']}:measured_LRA={m['input_lra']}"
+          f":measured_thresh={m['input_thresh']}:offset={m['target_offset']}:linear=true")
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", src, "-af", f2, "-ar", "48000", dst], check=True)
+
+
+def final_path():
+    return os.path.join(OUT, f"{S.META.get('slug', 'roblox_story')}.mp4")
+
+
+def build_video(d, r):
+    vid = os.path.join(WORK, "video_only.mp4")
+    t0 = time.time()
+    render_video(vid, frame_fn(d, r), d.duration, W, H, FPS)
+    print(f"video rendered in {time.time() - t0:.0f}s")
+    mux(vid, os.path.join(WORK, "mix.wav"), final_path())
+    print("final:", final_path())
+
+
+def run_qc(d):
+    rep = qc.report(final_path(), W, H, 20, 60)
+    times = [x for x in np.arange(0.4, d.duration, max(1.5, d.duration / 24))]
+    qc.contact_sheet(final_path(), os.path.join(WORK, "qc_sheet.png"), times, thumb_w=200)
+    json.dump(rep, open(os.path.join(WORK, "qc_report.json"), "w"), indent=1)
+    print(json.dumps(rep, indent=1))
+    return rep
+
+
+def covers(d):
+    """Candidate cover frames (1 per second + each shot's midpoint). Pick the best one by eye."""
+    cdir = os.path.join(WORK, "covers")
+    os.makedirs(cdir, exist_ok=True)
+    ts = sorted(set([round(x, 2) for x in np.arange(0.6, d.duration - 1.0, 1.0)] +
+                    [round((s["t0"] + s["t1"]) / 2, 2) for s in d.shots]))
+    thumbs = []
+    for t in ts:
+        p = os.path.join(cdir, f"cand_{t:05.2f}.jpg")
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", str(t), "-i", final_path(), "-frames:v", "1",
+                        "-q:v", "2", p], check=True)
+        thumbs.append((t, Image.open(p).resize((180, 320))))
+    cols = 8
+    rows = (len(thumbs) + cols - 1) // cols
+    sheet = Image.new("RGB", (cols * 180, rows * 340), (20, 20, 20))
+    from PIL import ImageDraw
+    dr = ImageDraw.Draw(sheet)
+    for i, (t, im) in enumerate(thumbs):
+        x, y = (i % cols) * 180, (i // cols) * 340
+        sheet.paste(im, (x, y))
+        dr.text((x + 6, y + 322), f"{t:.2f}s", fill=(255, 255, 255))
+    sheet.save(os.path.join(WORK, "cover_sheet.png"))
+    print("cover candidates:", len(ts), "->", os.path.join(WORK, "cover_sheet.png"))
+
+
+if __name__ == "__main__":
+    args = sys.argv[1:] or ["all"]
+    if "voice" in args:
+        make_voice()
+    words = load_words()
+    need_r = any(a in args for a in ("video", "all", "stills"))
+    d, r = make_director(words) if need_r else (Director(S.STORY, words), None)
+    print(f"duration {d.duration:.1f}s, {len(d.shots)} shots")
+    if "stills" in args:
+        stills(d, r, [float(x) for x in args[args.index("stills") + 1].split(",")])
+    if "audio" in args or "all" in args:
+        build_audio(d)
+    if "video" in args or "all" in args:
+        build_video(d, r)
+    if "remux" in args:
+        mux(os.path.join(WORK, "video_only.mp4"), os.path.join(WORK, "mix.wav"), final_path())
+    if "qc" in args or "all" in args:
+        run_qc(d)
+    if "cover" in args or "all" in args:
+        covers(d)
