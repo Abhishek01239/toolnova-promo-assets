@@ -58,7 +58,7 @@ SHOTS = [
     dict(line=5, set="street", time="sunset", weather="rain", mood="build",
          actors={"me": dict(mark=[-10, 0.35, 6.5], walk_to=[10, 0.35, 6.5], walk_at=0.1, speed=3.2,
                             expr="happy", hold="bag", talk=True),
-                 "grandpa": dict(mark=[-12, 0.35, 7.2], walk_to=[8, 0.35, 7.2], walk_at=0.1, speed=3.2,
+                 "grandpa": dict(mark=[-12.5, 0.35, 8.9], walk_to=[7.5, 0.35, 8.9], walk_at=0.1, speed=3.2,
                                  expr="smile", hold="umbrella")},
          say=[dict(who="me", text="I got you!", at="carried", dur=1.6)],
          cam=dict(shot="wide", on="me", yaw=60, move="crane")),
