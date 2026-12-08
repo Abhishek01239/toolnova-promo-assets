@@ -370,13 +370,4 @@ PROPS = ("phone", "coin", "pizza", "gift", "cake", "sword", "book", "flower", "k
 
 
 # ================================================================== renderer
-class RbxRenderer(Renderer):
-    """The engine's renderer with the smooth Roblox atlas (linear filtering) instead of the voxel atlas."""
-
-    def __init__(self, width, height, samples=4):
-        super().__init__(width, height, samples)
-        atlas = tx.get_atlas()
-        self.tex.release()
-        self.tex = self.ctx.texture((tx.ATLAS_PX, tx.ATLAS_PX), 4, atlas.tobytes())
-        self.tex.build_mipmaps(0, 4)
-        self.tex.filter = (moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR)
+from .shadows import ShadowRenderer as RbxRenderer  # noqa: E402,F401  (real sun shadows)

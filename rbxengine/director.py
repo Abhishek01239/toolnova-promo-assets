@@ -273,7 +273,7 @@ class Director:
             if lift < 12:
                 k = 1.0 / (1.0 + lift * 0.25)
                 shadows.append(C.shadow_blob((pos[0], ground, pos[2]), 1.7 * (1.2 - 0.2 * k),
-                                             0.5 * k * alpha * (0.5 if st.env["sky"].get("sun_vis", 1) < 0.5 else 1.0)))
+                                             0.32 * k * alpha * (0.5 if st.env["sky"].get("sun_vis", 1) < 0.5 else 1.0)))
         for p in sh.get("props", []):
             m = C.translate(*self.mark(st, p.get("mark", "center"))) @ C.rot_y(np.radians(p.get("yaw", 0))) \
                 @ C.scale(p.get("scale", 1.0))
@@ -290,7 +290,10 @@ class Director:
             post["white_flash"] = 0.85 * max(0.0, 1 - abs(t - tf) / 0.18) if t >= tf - 0.05 else 0.0
         return dict(camera=cam, sky=env["sky"], light=env["light"], fog=env["fog"],
                     static=[key], static_trans=[key + ":t"] if st.trans is not None else [],
-                    dynamic=C.cat(verts), dynamic_trans=C.cat(shadows), post=post)
+                    dynamic=C.cat(verts), dynamic_trans=C.cat(shadows), post=post,
+                    shadow_static=not st.indoor,
+                    shadow_strength=fx.get("shadows", 0.45 if st.env["sky"].get("sun_vis", 1) < 0.5 else
+                                         (0.55 if st.indoor else 0.8)))
 
     def zoom(self, t):
         z = 1.0
