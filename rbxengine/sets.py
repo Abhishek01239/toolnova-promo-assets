@@ -93,8 +93,11 @@ def room_shell(w=26, d=22, h=11, floor="m_wood_floor", wall="m_wallpaper", windo
 
 
 def tree(x, z, h=6, leaf="green", s=1.0):
-    return cat([part((x, h / 2, z), (1.2 * s, h, 1.2 * s), "brown"),
-                ball((x, h + 1.4 * s, z), 2.6 * s, leaf)])
+    from .core import rbox
+    return cat([rbox((1.3 * s, h, 1.3 * s), "brown", 0.6 * s, matrix=translate(x, h / 2, z), n=3),
+                ball((x, h + 1.6 * s, z), 2.8 * s, leaf),
+                ball((x + 1.6 * s, h + 0.6 * s, z + 0.6 * s), 1.8 * s, leaf),
+                ball((x - 1.4 * s, h + 0.8 * s, z - 0.8 * s), 1.9 * s, leaf)])
 
 
 def house(x, z, w=14, d=12, h=9, wall="m_brick", roof="m_roof", yaw=0.0, lit=False, night=False):
@@ -252,7 +255,7 @@ def park(time="day"):
 
 def baseplate(time="day"):
     """The classic gray Roblox baseplate with a spawn pad: good for 'game' / meta stories."""
-    v = [tiled(-80, -80, 80, 80, 0, "gray", step=16, th=0.6)]
+    v = [tiled(-80, -80, 80, 80, 0, "m_baseplate", step=8, th=0.6)]
     v += [part((0, 0.15, -6), (6, 0.3, 6), "light_gray"), part((0, 0.35, -6), (4, 0.2, 4), "blue", emissive=0.2)]
     for i, (x, z, c) in enumerate(((-18, -20, "red"), (16, -24, "yellow"), (26, 4, "green"), (-28, 6, "blue"))):
         v.append(part((x, 2, z), (4, 4, 4), c))

@@ -262,12 +262,18 @@ class Director:
         # two passes: positions first (for camera + facing), then full state with camera eye
         pos0 = {n: self.actor_state(sh, st, n, a, t)[0] for n, a in actors.items()}
         cam = self.camera(sh, st, t, pos0)
-        verts = []
+        verts, shadows = [], []
         for n, a in actors.items():
             pos, yaw, pose, expr, alpha = self.actor_state(sh, st, n, a, t, cam["eye"], pos0)
             if alpha <= 0.01:
                 continue
             verts.append(C.avatar(self.cast[n], pos, yaw, pose, expr, alpha=alpha))
+            ground = float(a.get("ground", self.mark(st, a.get("mark", "center"))[1]))
+            lift = max(0.0, float(pos[1]) - ground)
+            if lift < 12:
+                k = 1.0 / (1.0 + lift * 0.25)
+                shadows.append(C.shadow_blob((pos[0], ground, pos[2]), 1.7 * (1.2 - 0.2 * k),
+                                             0.5 * k * alpha * (0.5 if st.env["sky"].get("sun_vis", 1) < 0.5 else 1.0)))
         for p in sh.get("props", []):
             m = C.translate(*self.mark(st, p.get("mark", "center"))) @ C.rot_y(np.radians(p.get("yaw", 0))) \
                 @ C.scale(p.get("scale", 1.0))
@@ -284,7 +290,7 @@ class Director:
             post["white_flash"] = 0.85 * max(0.0, 1 - abs(t - tf) / 0.18) if t >= tf - 0.05 else 0.0
         return dict(camera=cam, sky=env["sky"], light=env["light"], fog=env["fog"],
                     static=[key], static_trans=[key + ":t"] if st.trans is not None else [],
-                    dynamic=C.cat(verts), post=post)
+                    dynamic=C.cat(verts), dynamic_trans=C.cat(shadows), post=post)
 
     def zoom(self, t):
         z = 1.0

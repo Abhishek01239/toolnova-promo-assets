@@ -408,6 +408,19 @@ def _material(name):
             x, y = r.integers(0, 64, 2)
             d.ellipse([x * k, y * k, (x + 1.2) * k, (y + 1.2) * k], fill=(255, 255, 255, 255))
         return _down(im)
+    if name == "m_shadow":
+        yy, xx = np.mgrid[0:TS, 0:TS]
+        d = np.sqrt(((xx - TS / 2 + 0.5) / (TS / 2)) ** 2 + ((yy - TS / 2 + 0.5) / (TS / 2)) ** 2)
+        a = np.clip(1 - d, 0, 1) ** 1.6
+        img = np.zeros((TS, TS, 4), np.uint8)
+        img[..., 3] = (a * 255).astype(np.uint8)
+        return img
+    if name == "m_baseplate":
+        im, d = _canvas((163, 162, 165))
+        d.rectangle([0, 0, 64 * k, 64 * k], outline=(140, 139, 142, 255), width=int(1.2 * k))
+        d.line([(32 * k, 0), (32 * k, 64 * k)], fill=(150, 149, 152, 255), width=int(0.8 * k))
+        d.line([(0, 32 * k), (64 * k, 32 * k)], fill=(150, 149, 152, 255), width=int(0.8 * k))
+        return _down(im)
     if name == "m_snow":
         return _plastic(color("snow"), name, 0.02, 3)
     raise KeyError(name)
@@ -447,7 +460,7 @@ def ensure_all_basics():
         ensure("c_" + c)
     for m in ("m_wood_floor", "m_tiles", "m_brick", "m_road", "m_sidewalk", "m_window", "m_window_night",
               "m_window_lit", "m_door", "m_wallpaper", "m_wall_blue", "m_chalkboard", "m_bookshelf", "m_tv",
-              "m_blanket", "m_grass", "m_water", "m_roof", "m_fridge", "m_locker", "m_sign_exit", "m_stars", "m_snow"):
+              "m_blanket", "m_grass", "m_water", "m_roof", "m_fridge", "m_locker", "m_sign_exit", "m_stars", "m_snow", "m_shadow", "m_baseplate"):
         ensure(m)
 
 

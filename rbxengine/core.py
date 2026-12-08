@@ -41,6 +41,67 @@ def box(size, tiles, matrix=None, offset=(0, 0, 0), alpha=1.0, emissive=0.0, fla
     return out
 
 
+_RB_CACHE = {}
+
+
+def _rb_template(n):
+    """Per-face grids of points in [0,1]^3 with per-face uv in [0,1]^2 (triangles, face order +x,-x,+y,-y,+z,-z)."""
+    if n in _RB_CACHE:
+        return _RB_CACHE[n]
+    pts, uvs, faces = [], [], []
+    g = np.linspace(0, 1, n + 1)
+    for f in range(6):
+        c = FACE_CORNERS[f]                       # TL, TR, BR, BL
+        tl, tr, br, bl = c[0], c[1], c[2], c[3]
+        for i in range(n):
+            for j in range(n):
+                quad = []
+                for (a, b) in ((g[j], g[i]), (g[j], g[i + 1]), (g[j + 1], g[i + 1]), (g[j + 1], g[i])):
+                    # a: along TL->TR (u), b: along TL->BL (v)
+                    top = tl + (tr - tl) * a
+                    bot = bl + (br - bl) * a
+                    quad.append((top + (bot - top) * b, (a, b)))
+                for ci in (0, 1, 2, 0, 2, 3):
+                    pts.append(quad[ci][0]); uvs.append(quad[ci][1]); faces.append(f)
+    t = (np.array(pts, np.float32), np.array(uvs, np.float32), np.array(faces, np.int32))
+    _RB_CACHE[n] = t
+    return t
+
+
+def rbox(size, tiles, radius=0.1, matrix=None, offset=(0, 0, 0), alpha=1.0, emissive=0.0, flash=0.0, n=5):
+    """Rounded box (smooth plastic Roblox look): same face/tile layout as box(), corners rounded by `radius`,
+    smooth normals. Offset is the box centre."""
+    if isinstance(tiles, (str, tuple)) and not isinstance(tiles, list):
+        tiles = [tiles] * 6
+    tiles = [_tile(t) for t in tiles]
+    s = np.array(size, np.float32)
+    r = float(min(radius, s.min() * 0.5 - 1e-4))
+    pts, uv01, fidx = _rb_template(n)
+    pos = (pts - 0.5) * s
+    inner = s / 2 - r
+    q = np.clip(pos, -inner, inner)
+    d = pos - q
+    ln = np.linalg.norm(d, axis=1, keepdims=True)
+    nrm = np.where(ln > 1e-6, d / np.maximum(ln, 1e-6), FACE_NORMALS[fidx])
+    pos = q + nrm * r + np.array(offset, np.float32)
+    rects = np.array([tx.tile_uv(t) for t in tiles], np.float32)[fidx]
+    uv = np.stack([rects[:, 0] + (rects[:, 2] - rects[:, 0]) * uv01[:, 0],
+                   rects[:, 1] + (rects[:, 3] - rects[:, 1]) * uv01[:, 1]], 1)
+    out = np.empty((len(pos), VERT), np.float32)
+    out[:, 0:3] = pos; out[:, 3:5] = uv; out[:, 5:8] = nrm
+    out[:, 8] = 1.0; out[:, 9] = flash; out[:, 10] = alpha; out[:, 11] = emissive
+    if matrix is not None:
+        transform_vertices(out, matrix)
+    return out
+
+
+def shadow_blob(center, radius=1.6, strength=0.45):
+    """Soft contact shadow on the floor under a character (draw in the translucent pass)."""
+    c = np.array(center, np.float32)
+    v = box((radius * 2, 0.001, radius * 1.6), "m_shadow", matrix=translate(c[0], c[1] + 0.03, c[2]), alpha=strength)
+    return v[v[:, 6] > 0.5]                       # only the upward face
+
+
 def _tile(t):
     if t.startswith(("c_", "face_", "shirt|", "pants|", "m_")):
         return tx.ensure(t)
@@ -59,15 +120,9 @@ def part(center, size, tile, yaw=0.0, **kw):
 
 
 def ball(center, r, tile, steps=3, **kw):
-    """Chunky 'ball' made of three crossed boxes (reads as round at Roblox scale)."""
-    m = translate(*center)
-    out = []
-    for i in range(steps):
-        a = i * np.pi / (2 * steps)
-        mm = m @ rot_y(a)
-        out.append(box((r * 2, r * 1.5, r * 2), tile, matrix=mm, **kw))
-        out.append(box((r * 1.6, r * 2, r * 1.6), tile, matrix=mm, **kw))
-    return cat(out)
+    """Smooth Roblox-style ball (a fully rounded box)."""
+    kw.pop("n", None)
+    return rbox((r * 2, r * 1.8, r * 2), tile, r * 0.9, matrix=translate(*center), n=6, **kw)
 
 
 # ================================================================== avatar
@@ -124,13 +179,13 @@ def avatar(look, pos, yaw=0.0, pose=None, expr="smile", alpha=1.0, flash=0.0):
     for side in (1, -1):
         a = swing * side - sit * 1.45
         m = root @ translate(side * 0.5, 2.0, 0) @ rot_x(a)
-        out.append(box((0.98, 2.0, 1.0), [pants_t, pants_t, pants_c, shoe_c, pants_t, pants_t],
-                       matrix=m, offset=(0, -1.0, 0), **kw))
+        out.append(rbox((0.98, 2.0, 1.0), [pants_t, pants_t, pants_c, shoe_c, pants_t, pants_t], 0.09,
+                        matrix=m, offset=(0, -1.0, 0), n=3, **kw))
     # torso 2x2x1, centre at y=3
     torso_m = root @ translate(0, 2.0, 0) @ scale(1, 1 + breathe, 1) @ translate(0, -2.0, 0)
     st = lk["shirt"]
-    out.append(box((2.0, 2.0, 1.0), [shirt_c, shirt_c, shirt_c, pants_c, f"shirt|{st[0]}|{st[1]}|{st[2]}", shirt_c],
-                   matrix=torso_m, offset=(0, 3.0, 0), **kw))
+    out.append(rbox((2.0, 2.0, 1.0), [shirt_c, shirt_c, shirt_c, pants_c, f"shirt|{st[0]}|{st[1]}|{st[2]}", shirt_c],
+                    0.1, matrix=torso_m, offset=(0, 3.0, 0), n=3, **kw))
     # arms 1x2x1, pivot at shoulder (x=±1.5, y=3.8)
     up = p.get("arms_up", 0.0)
     for side in (1, -1):              # +1 = character's left (+x)
@@ -163,11 +218,12 @@ def avatar(look, pos, yaw=0.0, pose=None, expr="smile", alpha=1.0, flash=0.0):
             if p.get("hold"):
                 ax = min(ax, -0.9)
         m = torso_m @ translate(side * 1.5, 3.85, 0) @ rot_z(az) @ rot_x(ax)
-        out.append(box((0.98, 2.0, 1.0), [arm_tile, arm_tile, arm_tile, sk, arm_tile, arm_tile],
-                       matrix=m, offset=(0, -0.85, 0), **kw))
-        # hand tip in skin colour when sleeves
         if arm_t != "skin":
-            out.append(box((0.99, 0.35, 1.01), sk, matrix=m, offset=(0, -1.7, 0), **kw))
+            out.append(rbox((0.98, 1.6, 1.0), [arm_tile, arm_tile, arm_tile, arm_tile, arm_tile, arm_tile], 0.09,
+                            matrix=m, offset=(0, -0.65, 0), n=3, **kw))
+            out.append(rbox((0.96, 0.5, 0.98), sk, 0.09, matrix=m, offset=(0, -1.6, 0), n=3, **kw))
+        else:
+            out.append(rbox((0.98, 2.0, 1.0), sk, 0.09, matrix=m, offset=(0, -0.85, 0), n=3, **kw))
         if side == -1 and p.get("hold"):
             out.append(prop_vertices(p["hold"], m @ translate(0, -1.95, 0.3)))
     # head (1.25 cube) pivot at neck y=4
@@ -176,7 +232,9 @@ def avatar(look, pos, yaw=0.0, pose=None, expr="smile", alpha=1.0, flash=0.0):
     hm = torso_m @ translate(0, 4.0, 0) @ rot_y(p.get("head_yaw", 0.0)) @ rot_x(-hp)
     hs = 1.25
     face = f"face_{lk['skin']}_{expr}"
-    out.append(box((hs, hs, hs), [sk, sk, sk, sk, face, sk], matrix=hm, offset=(0, hs / 2 + 0.02, 0), **kw))
+    out.append(rbox((hs * 1.08, hs, hs), [sk, sk, sk, sk, face, sk], 0.3, matrix=hm, offset=(0, hs / 2 + 0.02, 0),
+                    n=6, **kw))
+    out.append(rbox((0.7, 0.2, 0.7), sk, 0.08, matrix=hm, offset=(0, 0.02, 0), n=2, **kw))   # neck
     out.append(hair_vertices(lk.get("hair"), hm, hs, **kw))
     if lk.get("accessory"):
         out.append(accessory_vertices(lk["accessory"], hm, hs, **kw))
@@ -184,49 +242,57 @@ def avatar(look, pos, yaw=0.0, pose=None, expr="smile", alpha=1.0, flash=0.0):
 
 
 def hair_vertices(hair, hm, hs, **kw):
+    """Smooth, rounded hair shells in the style of Roblox hair accessories."""
     if not hair or hair[0] == "bald":
         return None
     style, col = hair[0], "c_" + hair[1]
-    h = hs / 2
-    out = []
+    w, h = hs * 1.08, hs / 2
     top = hs + 0.02
-    if style in ("short", "spiky", "messy", "long", "bob", "ponytail", "bun", "pigtails", "fringe"):
-        # cap over the top and back
-        out.append(box((hs + 0.12, 0.32, hs + 0.12), col, matrix=hm, offset=(0, top + 0.1, 0), **kw))
-        out.append(box((hs + 0.12, hs * 0.55, 0.16), col, matrix=hm, offset=(0, top - hs * 0.22, -h - 0.04), **kw))
+    out = []
+
+    def rb(size, off, r=0.25, m=None, n=4):
+        out.append(rbox(size, col, r, matrix=(hm if m is None else m), offset=off, n=n, **kw))
+
+    if style != "cap":
+        # shell over the crown and back of the head + a soft fringe
+        rb((w + 0.16, hs * 0.42, hs + 0.16), (0, top - hs * 0.12, -0.02), 0.32, n=5)
+        rb((w + 0.14, hs * 0.62, 0.3), (0, top - hs * 0.42, -h - 0.04), 0.14)
         for sx in (1, -1):
-            out.append(box((0.14, hs * 0.38, hs + 0.1), col, matrix=hm, offset=(sx * (h + 0.04), top - hs * 0.15, 0), **kw))
-        # fringe
-        out.append(box((hs + 0.1, 0.2, 0.16), col, matrix=hm, offset=(0, top - 0.06, h + 0.04), **kw))
+            rb((0.2, hs * 0.5, hs * 0.75), (sx * (w / 2 + 0.05), top - hs * 0.36, -0.12), 0.09)
+        rb((w + 0.08, 0.26, 0.3), (0, top - 0.12, h + 0.02), 0.12)
     if style == "spiky":
-        for i, (x, z, a) in enumerate(((-0.4, 0.3, 0.5), (0.0, 0.4, 0.0), (0.4, 0.3, -0.5), (-0.2, -0.2, 0.3), (0.25, -0.25, -0.3))):
-            m = hm @ translate(x, top + 0.3, z) @ rot_z(a) @ rot_x(0.4 if z > 0 else -0.4)
-            out.append(box((0.32, 0.6, 0.32), col, matrix=m, offset=(0, 0.2, 0), **kw))
+        for x, z, az, ax in ((-0.38, 0.25, 0.45, 0.5), (0.0, 0.36, 0.0, 0.6), (0.38, 0.25, -0.45, 0.5),
+                             (-0.22, -0.2, 0.3, -0.4), (0.24, -0.22, -0.3, -0.4), (0.0, 0.0, 0.0, 0.0)):
+            m = hm @ translate(x, top + 0.12, z) @ rot_z(az) @ rot_x(ax)
+            rb((0.34, 0.75, 0.34), (0, 0.32, 0), 0.15, m=m, n=3)
     elif style == "messy":
-        for x, z in ((-0.35, 0.2), (0.3, 0.35), (0.1, -0.3)):
-            m = hm @ translate(x, top + 0.25, z) @ rot_y(x * 2) @ rot_z(z)
-            out.append(box((0.5, 0.3, 0.5), col, matrix=m, **kw))
-    elif style in ("long", "ponytail"):
-        if style == "long":
-            out.append(box((hs + 0.16, hs * 1.7, 0.3), col, matrix=hm, offset=(0, top - hs * 0.75, -h - 0.1), **kw))
-            for sx in (1, -1):
-                out.append(box((0.18, hs * 1.4, 0.5), col, matrix=hm, offset=(sx * (h + 0.07), top - hs * 0.65, -0.25), **kw))
-        else:
-            m = hm @ translate(0, top - 0.1, -h - 0.15) @ rot_x(0.35)
-            out.append(box((0.4, 1.2, 0.4), col, matrix=m, offset=(0, -0.5, 0), **kw))
+        for x, z, a in ((-0.35, 0.2, 0.4), (0.3, 0.3, -0.5), (0.1, -0.3, 0.2), (-0.15, 0.05, -0.2)):
+            m = hm @ translate(x, top + 0.12, z) @ rot_y(a) @ rot_z(a * 0.6)
+            rb((0.6, 0.32, 0.5), (0, 0.08, 0), 0.15, m=m, n=3)
+    elif style == "long":
+        rb((w + 0.2, hs * 1.75, 0.36), (0, top - hs * 0.95, -h - 0.08), 0.17)
+        for sx in (1, -1):
+            rb((0.24, hs * 1.45, 0.6), (sx * (w / 2 + 0.08), top - hs * 0.85, -0.25), 0.11)
+    elif style == "ponytail":
+        m = hm @ translate(0, top - 0.15, -h - 0.15) @ rot_x(0.35)
+        rb((0.46, 1.3, 0.46), (0, -0.5, 0), 0.22, m=m, n=3)
+        rb((0.3, 0.2, 0.3), (0, top - 0.15, -h - 0.12), 0.08, n=2)
     elif style == "bob":
         for sx in (1, -1):
-            out.append(box((0.2, hs * 0.85, hs + 0.14), col, matrix=hm, offset=(sx * (h + 0.06), top - hs * 0.4, -0.02), **kw))
-        out.append(box((hs + 0.2, hs * 0.85, 0.2), col, matrix=hm, offset=(0, top - hs * 0.4, -h - 0.06), **kw))
+            rb((0.26, hs * 0.95, hs + 0.1), (sx * (w / 2 + 0.07), top - hs * 0.45, -0.04), 0.12)
+        rb((w + 0.24, hs * 0.95, 0.26), (0, top - hs * 0.45, -h - 0.06), 0.12)
     elif style == "bun":
-        out.append(box((0.55, 0.5, 0.55), col, matrix=hm, offset=(0, top + 0.45, -0.25), **kw))
+        rb((0.62, 0.55, 0.62), (0, top + 0.32, -0.3), 0.27, n=4)
     elif style == "pigtails":
         for sx in (1, -1):
-            m = hm @ translate(sx * (h + 0.25), top - 0.4, -0.2) @ rot_z(sx * 0.4)
-            out.append(box((0.38, 0.9, 0.38), col, matrix=m, offset=(0, -0.3, 0), **kw))
+            m = hm @ translate(sx * (w / 2 + 0.25), top - 0.45, -0.2) @ rot_z(sx * 0.4)
+            rb((0.42, 0.95, 0.42), (0, -0.3, 0), 0.2, m=m, n=3)
+    elif style == "fringe":
+        rb((w + 0.1, 0.42, 0.28), (0, top - 0.25, h + 0.04), 0.14)
     elif style == "cap":
-        out.append(box((hs + 0.14, 0.42, hs + 0.14), col, matrix=hm, offset=(0, top + 0.12, 0), **kw))
-        out.append(box((hs + 0.1, 0.1, 0.6), col, matrix=hm, offset=(0, top - 0.02, h + 0.3), **kw))
+        rb((w + 0.16, 0.5, hs + 0.16), (0, top + 0.02, 0), 0.24, n=5)
+        rb((w * 0.9, 0.09, 0.65), (0, top - 0.12, h + 0.32), 0.04, n=2)
+        rb((0.16, 0.1, 0.16), (0, top + 0.28, 0), 0.05, n=2)
     return cat(out)
 
 
