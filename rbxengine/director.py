@@ -198,21 +198,29 @@ class Director:
             if t >= self.when(sh, word):
                 expr = e
         speaking, open_mouth = False, False
+        kind = sh.get("cam", {}).get("shot", "medium")
+        mouth_ok = kind in ("close", "medium", "two", "ots", "low", "pov")      # too small to read in wide shots
         if a.get("talk"):
             for w in self.words:
                 if w["start"] <= t <= w["end"]:
                     speaking = True
-                    open_mouth = ((t - w["start"]) * 8.5) % 1.0 < 0.55
+                    syl = max(1, len(re.findall(r"[aeiouy]+", w["word"].lower())))
+                    frac = ((t - w["start"]) / max(w["end"] - w["start"], 1e-3) * syl) % 1.0
+                    open_mouth = mouth_ok and 0.18 < frac < 0.72                  # closed between syllables/words
                     break
         for b in sh.get("say", []):                     # chat-bubble lines make the speaker talk too
             if b.get("who") == name:
                 tb = self.when(sh, b.get("at", 0.0))
-                if tb <= t < tb + min(b.get("dur", 1.8), 1.2):
-                    speaking, open_mouth = True, (t * 8.5) % 1.0 < 0.55
+                n_syl = max(1, len(re.findall(r"[aeiouy]+", b["text"].lower())))
+                dur = min(b.get("dur", 1.8), 0.22 * n_syl + 0.2)
+                if tb <= t < tb + dur:
+                    speaking = True
+                    frac = ((t - tb) / dur * n_syl) % 1.0
+                    open_mouth = mouth_ok and 0.18 < frac < 0.72
         if speaking:
             pose["talk"] = 1.0
             g = max([np.exp(-((t - te - 0.25) / 0.3) ** 2) for te in self.emph] + [0.0])
-            pose["gesture"] = max(pose.get("gesture", 0.0), 0.85 * g + 0.15 * (0.5 + 0.5 * np.sin(t * 2.7)))
+            pose["gesture"] = max(pose.get("gesture", 0.0), 0.8 * g)
         from .textures import TALKERS
         if open_mouth and expr in TALKERS:
             expr = expr + "-talk"
@@ -224,6 +232,125 @@ class Director:
             th = self.when(sh, a["hidden_until"])
             alpha *= smooth(seg(t, th, th + 0.2))
         return pos, yaw, pose, expr, alpha
+
+    SEAT_MARKS = ("bed", "sofa", "sofa_l", "sofa_r", "bench", "bench_l", "bench_r", "seat_l", "seat_r", "desk1",
+                  "desk2", "towel", "table", "spawn")
+    BODY_R = 0.75          # half the body width (studs)
+    MIN_GAP = 2.4          # minimum distance between two characters' centres (shoulders never touch)
+
+    def _exempt(self, a):
+        p = a.get("pose", {})
+        return (a.get("allow_overlap") or p.get("sit", 0) > 0.3 or p.get("lie", 0) > 0.3 or a.get("float")
+                or (isinstance(a.get("mark"), str) and a["mark"] in self.SEAT_MARKS and a.get("walk_to") is None))
+
+    def resolve(self, sh, st, actors, raw, t):
+        """Push characters apart and out of furniture/obstacles so nothing ever intersects."""
+        pos = {n: np.array(p, np.float32) for n, p in raw.items()}
+        names = list(pos)
+        props = [self.mark(st, p.get("mark", "center")) for p in sh.get("props", [])]
+        for _ in range(6):
+            for i in range(len(names)):
+                for j in range(i + 1, len(names)):
+                    a, b = names[i], names[j]
+                    if abs(pos[a][1] - pos[b][1]) > 2.5:
+                        continue
+                    hug = max(actors[a].get("pose", {}).get("hug", 0), actors[b].get("pose", {}).get("hug", 0),
+                              *[pz.get("hug", 0) for _, pz in actors[a].get("pose_at", []) + actors[b].get("pose_at", [])])
+                    gap = 1.55 if hug else self.MIN_GAP
+                    d = pos[b][[0, 2]] - pos[a][[0, 2]]
+                    L = float(np.linalg.norm(d))
+                    if L < gap:
+                        u = d / L if L > 1e-4 else np.array([1.0, 0.0], np.float32)
+                        push = (gap - L) / 2
+                        pos[a][[0, 2]] -= u * push
+                        pos[b][[0, 2]] += u * push
+            for n in names:
+                if self._exempt(actors[n]) or pos[n][1] > 1.2:
+                    continue
+                r = self.BODY_R
+                for (x0, z0, x1, z1) in getattr(st, "furniture", []):
+                    x, z = float(pos[n][0]), float(pos[n][2])
+                    if x0 - r < x < x1 + r and z0 - r < z < z1 + r:
+                        moves = [(x0 - r - x, 0), (x1 + r - x, 0), (0, z0 - r - z), (0, z1 + r - z)]
+                        dx, dz = min(moves, key=lambda m: abs(m[0]) + abs(m[1]))
+                        pos[n][0] += dx
+                        pos[n][2] += dz
+                for pp in props:                        # never stand on a prop lying on the floor
+                    if pp[1] < 1.0:
+                        d = pos[n][[0, 2]] - pp[[0, 2]]
+                        L = float(np.linalg.norm(d))
+                        if L < 1.4:
+                            u = d / L if L > 1e-4 else np.array([0.0, 1.0], np.float32)
+                            pos[n][[0, 2]] += u * (1.4 - L)
+        return pos
+
+    def check_shot(self, sh, times):
+        """All problems a viewer could notice in one shot, sampled at `times`."""
+        from mcengine.geometry import perspective, look_at
+        key, st = self.get_set(sh)
+        actors = sh.get("actors", {})
+        issues = []
+        for t in times:
+            raw = {n: self.actor_state(sh, st, n, a, t)[0] for n, a in actors.items()}
+            issues += self.overlaps(sh, st, actors, raw)
+            pos = self.resolve(sh, st, actors, raw, t)
+            self._cam_blocked = False
+            cam = self.camera(sh, st, t, pos)
+            if self._cam_blocked:
+                issues.append("camera had to move in front of a house/tree (choose another camera yaw or shot)")
+            W, H = 1080, 1920
+            vp = perspective(cam["fov"], W / H, 0.1, 500) @ look_at(cam["eye"], cam["target"])
+            f = H / 2 / np.tan(np.radians(cam["fov"]) / 2)
+            heads = {}
+            for n, p in pos.items():
+                a = actors[n]
+                if a.get("hidden_until") is not None and t < self.when(sh, a["hidden_until"]):
+                    continue
+                c = vp @ np.array([p[0], p[1] + 5.3 * self.cast[n].get("height", 1.0), p[2], 1.0], np.float32)
+                if c[3] <= 0.2:
+                    heads[n] = None
+                    continue
+                heads[n] = ((c[0] / c[3] * 0.5 + 0.5) * W, (0.5 - c[1] / c[3] * 0.5) * H, float(c[3]),
+                            1.3 * f / c[3])
+            on = sh.get("cam", {}).get("on") or (next(iter(actors)) if actors else None)
+            kind = sh.get("cam", {}).get("shot", "medium")
+            if on in heads and kind != "pov":
+                h = heads[on]
+                if h is None or not (60 < h[0] < 1020 and 150 < h[1] < 1600):
+                    issues.append(f"{on}'s face is off screen or cut by the frame")
+            names = [n for n in heads if heads[n] is not None]
+            for i in range(len(names)):
+                for j in range(len(names)):
+                    a, b = names[i], names[j]
+                    if a == b:
+                        continue
+                    ha, hb = heads[a], heads[b]
+                    if hb[2] < ha[2] - 0.8 and abs(ha[0] - hb[0]) < (ha[3] + hb[3]) * 0.45 and \
+                            abs(ha[1] - hb[1]) < (ha[3] + hb[3]) * 0.6 and a == on:
+                        issues.append(f"{a}'s face is hidden behind {b}")
+        return sorted(set(issues))
+
+    def overlaps(self, sh, st, actors, raw):
+        """Problems in the story's own placement (before automatic fixing), for `build.py check`."""
+        out = []
+        names = list(raw)
+        for i in range(len(names)):
+            for j in range(i + 1, len(names)):
+                a, b = names[i], names[j]
+                L = float(np.linalg.norm(np.array(raw[a])[[0, 2]] - np.array(raw[b])[[0, 2]]))
+                hug = any(pz.get("hug") for _, pz in actors[a].get("pose_at", []) + actors[b].get("pose_at", [])) or \
+                    actors[a].get("pose", {}).get("hug") or actors[b].get("pose", {}).get("hug")
+                if L < (1.4 if hug else 2.2) and abs(raw[a][1] - raw[b][1]) < 2.5:
+                    out.append(f"{a} and {b} overlap ({L:.1f} studs apart)")
+        for n in names:
+            if self._exempt(actors[n]) or raw[n][1] > 1.2:
+                continue
+            for (x0, z0, x1, z1) in getattr(st, "furniture", []):
+                x, z = float(raw[n][0]), float(raw[n][2])
+                if x0 - 0.5 < x < x1 + 0.5 and z0 - 0.5 < z < z1 + 0.5:
+                    out.append(f"{n} stands inside furniture/obstacle at x={x:.1f} z={z:.1f}")
+                    break
+        return out
 
     # ------------------------------------------------------------ camera
     def camera(self, sh, st, t, positions):
@@ -300,13 +427,16 @@ class Director:
         steps = max(8, int(L / 0.4))
         for i in range(1, steps + 1):
             p = target + u * (L * i / steps)
-            for lo, hi in sol:
+            for lo, hi, _k in sol:
                 if np.all(p >= lo - 0.3) and np.all(p <= hi + 0.3):
                     return target + u * max(2.6, L * (i - 1) / steps - 0.4)
         return eye
 
     def _finish(self, c, eye, target, t, sh, fov):
+        before = float(np.linalg.norm(np.asarray(eye) - np.asarray(target)))
         eye = self._unblock(self.get_set(sh)[1], eye, target)
+        after = float(np.linalg.norm(np.asarray(eye) - np.asarray(target)))
+        self._cam_blocked = after < before * 0.75
         amp = 0.05 + c.get("handheld", 0.0)
         fx = sh.get("fx", {})
         shake = fx.get("shake", 0.0) + (0.6 if c.get("move") == "shake" else 0.0)
@@ -325,11 +455,13 @@ class Director:
         key, st = self.get_set(sh)
         actors = sh.get("actors", {})
         # two passes: positions first (for camera + facing), then full state with camera eye
-        pos0 = {n: self.actor_state(sh, st, n, a, t)[0] for n, a in actors.items()}
+        raw = {n: self.actor_state(sh, st, n, a, t)[0] for n, a in actors.items()}
+        pos0 = self.resolve(sh, st, actors, raw, t)
         cam = self.camera(sh, st, t, pos0)
         verts, shadows, labels = [], [], []
         for n, a in actors.items():
             pos, yaw, pose, expr, alpha = self.actor_state(sh, st, n, a, t, cam["eye"], pos0)
+            pos = pos0[n]
             if alpha <= 0.01:
                 continue
             verts.append(C.avatar(self.cast[n], pos, yaw, pose, expr, alpha=alpha))
@@ -352,9 +484,14 @@ class Director:
             f = (t * spd / L + i * 0.37) % 1.0
             pos = p0 + (p1 - p0) * f
             yaw = np.arctan2(p1[0] - p0[0], p1[2] - p0[2])
+            pos = pos + np.array([0, 0, (i % 3 - 1) * 1.1], np.float32)          # separate lanes
+            near = min([float(np.linalg.norm((pos - q)[[0, 2]])) for q in pos0.values()] + [99.0])
+            fade = float(np.clip((near - 2.4) / 1.2, 0, 1))                       # step out of the way of the cast
+            if fade <= 0.02:
+                continue
             look = self.extras[i % len(self.extras)]
-            verts.append(C.avatar(look, pos, yaw, dict(walk=1.0, walk_phase=t * 8.5 + i, t=t), "smile"))
-            shadows.append(C.shadow_blob((pos[0], pos[1], pos[2]), 1.5, 0.25))
+            verts.append(C.avatar(look, pos, yaw, dict(walk=1.0, walk_phase=t * 8.5 + i, t=t), "smile", alpha=fade))
+            shadows.append(C.shadow_blob((pos[0], pos[1], pos[2]), 1.5, 0.25 * fade))
         for p in sh.get("props", []):
             m = C.translate(*self.mark(st, p.get("mark", "center"))) @ C.rot_y(np.radians(p.get("yaw", 0))) \
                 @ C.scale(p.get("scale", 1.0))
@@ -461,7 +598,8 @@ class Director:
         kind = sh.get("cam", {}).get("shot", "medium")
         show_tags = sh.get("tags", kind not in ("close", "pov", "low"))
         tagged = set()
-        for n, (x, y, depth) in self._labels.items():
+        placed = []
+        for n, (x, y, depth) in sorted(self._labels.items(), key=lambda kv: kv[1][2]):
             look = self.cast[n]
             a = sh.get("actors", {}).get(n, {})
             text = a.get("tag", look.get("name"))
@@ -470,7 +608,15 @@ class Director:
                     if t >= self.when(sh, word):
                         text = txt
             if show_tags and text and 380 / depth >= 24 and 40 < x < 1040 and 120 < y < 1700:
-                name_tag(layer, text, (x, y), size=min(46, 380 / depth))
+                size = min(46, 380 / depth)
+                w = len(text) * size * 0.55
+                for _ in range(6):                      # nudge up until clear of nearer tags
+                    if any(abs(x - px) < (w + pw) / 2 and abs(y - py) < size * 1.1 for px, py, pw in placed):
+                        y -= size * 1.15
+                    else:
+                        break
+                name_tag(layer, text, (x, y), size=size)
+                placed.append((x, y, w))
                 tagged.add(n)
         for b in sh.get("say", []):
             tb = self.when(sh, b.get("at", 0.0))

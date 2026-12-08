@@ -111,8 +111,8 @@ def _tile(t):
 SOLIDS = []          # (min xyz, max xyz) boxes the camera must stay out of; filled while a set is built
 
 
-def add_solid(lo, hi):
-    SOLIDS.append((np.array(lo, np.float32), np.array(hi, np.float32)))
+def add_solid(lo, hi, kind="tree"):
+    SOLIDS.append((np.array(lo, np.float32), np.array(hi, np.float32), kind))
 
 
 def cat(parts):

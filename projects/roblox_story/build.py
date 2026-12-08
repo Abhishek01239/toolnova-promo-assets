@@ -1,6 +1,7 @@
 """Build a Roblox-style story Short from story.py.
 
-usage: python build.py [voice] [stills t1,t2,...] [audio] [video] [remux] [qc] [cover] [all]
+usage: python build.py [voice] [check] [stills t1,t2,...] [audio] [video] [remux] [qc] [cover] [all]
+  check   pre-render scan for overlapping characters/objects, hidden faces and blocked cameras (must be CLEAN)
   voice   narrate LINES with the natural Kokoro voice -> assets/voice.wav + assets/words.json
   stills  contact sheet of chosen times -> work/stills.png (fast visual check)
   audio   music + SFX + voice mix -> work/mix.wav
@@ -156,6 +157,22 @@ def run_qc(d):
     return rep
 
 
+def check(d):
+    """Pre-render check: overlapping characters, people inside furniture, hidden/cut faces, blocked cameras.
+    Exits with code 1 when anything needs fixing; fix SHOTS and run it again until it says CLEAN."""
+    report, bad = [], 0
+    for i, sh in enumerate(d.shots):
+        ts = list(np.linspace(sh["t0"] + 0.05, max(sh["t0"] + 0.06, sh["t1"] - 0.05), 6))
+        issues = d.check_shot(sh, ts)
+        bad += len(issues)
+        report.append({"shot": i, "line": sh.get("line"), "set": sh["set"], "t0": round(sh["t0"], 2), "issues": issues})
+        for msg in issues:
+            print(f"shot {i} (line {sh.get('line')}, {sh['set']}): {msg}")
+    json.dump(report, open(os.path.join(WORK, "check.json"), "w"), indent=1)
+    print("CHECK:", "CLEAN" if bad == 0 else f"{bad} issue(s) - fix SHOTS before rendering")
+    return bad
+
+
 def covers(d):
     """Candidate cover frames (1 per second + each shot's midpoint). Pick the best one by eye."""
     cdir = os.path.join(WORK, "covers")
@@ -189,6 +206,9 @@ if __name__ == "__main__":
     need_r = any(a in args for a in ("video", "all", "stills"))
     d, r = make_director(words) if need_r else (Director(S.STORY, words), None)
     print(f"duration {d.duration:.1f}s, {len(d.shots)} shots")
+    if "check" in args:
+        if check(d) and "all" not in args:
+            sys.exit(1)
     if "stills" in args:
         stills(d, r, [float(x) for x in args[args.index("stills") + 1].split(",")])
     if "audio" in args or "all" in args:

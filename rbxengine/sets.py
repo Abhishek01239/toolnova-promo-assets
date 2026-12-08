@@ -49,6 +49,7 @@ class Set:
         self.name, self.verts, self.trans, self.env, self.marks = name, verts, trans, env, marks
         self.cam_yaw, self.indoor = cam_yaw, indoor
         self.paths = paths or []          # background walkers: list of ((x,y,z) start, (x,y,z) end)
+        self.furniture = []               # (x0, z0, x1, z1) floor footprints characters must not stand inside
 
 
 # ------------------------------------------------------------------ helpers
@@ -82,7 +83,10 @@ def wall_strip(x0, x1, z, h, tile, step=4.0, th=0.6, y0=0.0, axis="x"):
 
 def room_shell(w=26, d=22, h=11, floor="m_wood_floor", wall="m_wallpaper", window="m_window", door=True):
     x0, x1, z0, z1 = -w / 2, w / 2, -d / 2, d / 2
-    v = [tiled(x0, z0, x1, z1, 0.0, floor),
+    v = [tiled(x0, z0, x1, z1 + 18, 0.0, floor),            # floor runs past the open 4th wall (no void on camera)
+         wall_strip(z1, z1 + 18, x0, h, wall, step=6, axis="z"),
+         wall_strip(z1, z1 + 18, x1, h, wall, step=6, axis="z"),
+         part((0, h + 0.3, z1 + 9), (w, 0.6, 18), "white"),
          wall_strip(x0, x1, z0, h, wall, step=w / 6),
          wall_strip(z0, z1, x0, h, wall, step=d / 5, axis="z"),
          wall_strip(z0, z1, x1, h, wall, step=d / 5, axis="z"),
@@ -105,7 +109,7 @@ def tree(x, z, h=6, leaf="green", s=1.0):
 def house(x, z, w=14, d=12, h=9, wall="m_brick", roof="m_roof", yaw=0.0, lit=False, night=False):
     from .core import add_solid
     hw, hd = (w / 2 + 0.8, d / 2 + 0.8) if abs(np.sin(yaw)) < 0.5 else (d / 2 + 0.8, w / 2 + 0.8)
-    add_solid((x - hw, 0, z - hd), (x + hw, h + 3, z + hd))
+    add_solid((x - hw, 0, z - hd), (x + hw, h + 3, z + hd), "house")
     m = translate(x, 0, z) @ rot_y(yaw)
     win = "m_window_lit" if lit else ("m_window_night" if night else "m_window")
     parts = [box((w, h, d), wall, matrix=m, offset=(0, h / 2, 0)),
@@ -146,7 +150,7 @@ def bedroom(time="day"):
           part((2, 0.05, 1), (9, 0.1, 6), "lavender")]                    # rug
     return Set("bedroom", cat(v), None, env_for(time, indoor=True), dict(
         center=(0, 0, 0), a=(-2.5, 0, 1.5), b=(2.5, 0, 1.5), bed=(-8, 2.3, -5), desk=(9.5, 0, -6.5),
-        door=(7.8, 0, -8.5), window=(-5.7, 0, -8.5)), cam_yaw=(-70, 70), indoor=True)
+        door=(6.4, 0, -6.8), window=(-3.1, 0, -7.4)), cam_yaw=(-70, 70), indoor=True)
 
 
 def kitchen(time="day"):
@@ -157,8 +161,8 @@ def kitchen(time="day"):
           *[part((sx * 3.4, 1.1, 1.5 + sz * 2.0), (0.4, 2.2, 0.4), "dark_wood") for sx in (-1, 1) for sz in (-1, 1)],
           part((-6, 1.5, 1.5), (2.2, 0.4, 2.2), "red"), part((6, 1.5, 1.5), (2.2, 0.4, 2.2), "red")]
     return Set("kitchen", cat(v), None, env_for(time, indoor=True), dict(
-        center=(0, 0, 4), a=(-3, 0, 5), b=(3, 0, 5), table=(0, 2.6, 1.5), fridge=(7.5, 0, -7.0),
-        seat_l=(-6, 0, 1.5), seat_r=(6, 0, 1.5), door=(7.8, 0, -8.5)), cam_yaw=(-70, 70), indoor=True)
+        center=(0, 0, 6.2), a=(-3, 0, 6.2), b=(3, 0, 6.2), table=(0, 2.6, 1.5), fridge=(7.5, 0, -6.8),
+        seat_l=(-6, 0, 1.5), seat_r=(6, 0, 1.5), door=(7.8, 0, -6.8)), cam_yaw=(-70, 70), indoor=True)
 
 
 def living_room(time="day"):
@@ -185,8 +189,8 @@ def classroom(time="day"):
             v += [part((x, 2.0, z), (3.4, 0.3, 2.4), "wood"), part((x, 1.0, z), (0.4, 2.0, 0.4), "gray"),
                   part((x, 0.9, z + 1.9), (2, 0.3, 1.6), "blue")]
     return Set("classroom", cat(v), None, env_for(time, indoor=True), dict(
-        center=(0, 0, 5), a=(-3, 0, 6), b=(3, 0, 6), teacher=(0, 0, -7), desk1=(-3, 0, 4.9), desk2=(3, 0, 4.9),
-        board=(0, 0, -11), door=(9, 0, -10.5)), cam_yaw=(-70, 70), indoor=True)
+        center=(0, 0, 11), a=(-2.5, 0, 11), b=(2.5, 0, 11), teacher=(0, 0, -6.2), desk1=(-3, 0, 4.9),
+        desk2=(3, 0, 4.9), board=(-5.5, 0, -11), aisle=(0, 0, 3), door=(9, 0, -10.5)), cam_yaw=(-70, 70), indoor=True)
 
 
 def hallway(time="day"):
@@ -222,7 +226,7 @@ def store(time="day"):
                 v.append(part((x + 1.25, yy + 0.4, -10 + j * 2.3), (0.4, 0.8, 1.6), c))
     v += [part((11, 2.0, 4), (4, 4, 8), "dark_gray"), part((11, 4.2, 4), (4.2, 0.3, 8.2), "light_gray")]
     return Set("store", cat(v), None, env_for(time, indoor=True), dict(
-        center=(0, 0, 6), a=(-3, 0, 7), b=(3, 0, 7), register=(8.5, 0, 4), aisle=(0.5, 0, -2)), cam_yaw=(-70, 70), indoor=True)
+        center=(0, 0, 6), a=(-3, 0, 7), b=(3, 0, 7), register=(7.8, 0, 4), aisle=(0.5, 0, -2)), cam_yaw=(-70, 70), indoor=True)
 
 
 # ------------------------------------------------------------------ exteriors
@@ -251,7 +255,7 @@ def street(time="day"):
     v.append(N.grass_tufts(-50, 10, 50, 22, 160, seed=9))
     v.append(N.hills(160, 14, seed=2))
     return Set("street", cat(v), None, env_for(time, fog=(80, 300)), dict(
-        center=(0, 0.35, 6.5), a=(-2.5, 0.35, 6.5), b=(2.5, 0.35, 6.5), road=(0, 0.1, 0), house=(0, 0.35, -12),
+        center=(0, 0.35, 6.5), a=(-2.5, 0.35, 6.5), b=(2.5, 0.35, 6.5), road=(0, 0.1, 0), house=(0, 0.35, -10.2),
         far=(-30, 0.35, 6.5), corner=(25, 0.35, 6.5)),
         paths=[((-45, 0.35, -6.5), (45, 0.35, -6.5)), ((45, 0.35, -6.0), (-45, 0.35, -6.0))])
 
@@ -333,7 +337,7 @@ def snow_town(time="day"):
                        weights=(6, 1), min_gap=7, snow=True))
     v.append(N.hills(160, 14, seed=7, snow=True))
     return Set("snow_town", cat(v), None, env_for(time, fog=(70, 280)), dict(
-        center=(0, 0, 4), a=(-2.5, 0, 4), b=(2.5, 0, 4), snowman=(6, 0, 0), house=(0, 0, -11)),
+        center=(0, 0, 4), a=(-2.5, 0, 4), b=(2.5, 0, 4), snowman=(3.4, 0, 0.6), house=(0, 0, -10.2)),
         paths=[((-45, 0, -9.5), (45, 0, -9.5))])
 
 
@@ -394,6 +398,23 @@ def build(name, time="day", **kw):
     from . import core
     core.SOLIDS.clear()
     st = SETS[name](time, **kw) if name != "spooky_forest" else SETS[name](time)
-    st.solids = list(core.SOLIDS) if not st.indoor else []
+    st.solids = list(core.SOLIDS) if not st.indoor else []      # (lo, hi, kind)
     core.SOLIDS.clear()
+    st.furniture = list(FURNITURE.get(name, []))
+    if not st.indoor:                 # houses and tree trunks count as obstacles for feet too
+        for lo, hi, kind in st.solids:
+            if kind == "house":
+                st.furniture.append((float(lo[0]), float(lo[2]), float(hi[0]), float(hi[2])))
+            else:                     # trees/rocks: trunk only
+                cx, cz = (lo[0] + hi[0]) / 2, (lo[2] + hi[2]) / 2
+                st.furniture.append((float(cx - 0.8), float(cz - 0.8), float(cx + 0.8), float(cz + 0.8)))
     return st
+
+
+FURNITURE = {'bedroom': [(-11.5, -11, -4.5, -1), (7, -10.6, 12, -8.6), (-3, -11.2, 1, -9.8)], 'kitchen': [(-11, -10.8, 3, -8.2), (5.5, -10.9, 9.5, -8.3), (-4, -1, 4, 4), (-7.1, 0.4, -4.9, 2.6), (4.9, 0.4, 7.1, 2.6)], 'living_room': [(-7, -9.1, 7, -5), (-3, -3, 3, 0), (9.1, -5, 10.6, 1), (-11.4, -9.4, -9.6, -7.6)], 'classroom': [(-3, -10.5, 3, -7.5), (-10.7, -4.2, -7.3, -0.2999999999999998), (-4.7, -4.2, -1.3, -0.2999999999999998), (1.3, -4.2, 4.7, -0.2999999999999998), (7.3, -4.2, 10.7, -0.2999999999999998), (-10.7, 0.8, -7.3, 4.7), (-4.7, 0.8, -1.3, 4.7), (1.3, 0.8, 4.7, 4.7), (7.3, 0.8, 10.7, 4.7), (-10.7, 5.8, -7.3, 9.7), (-4.7, 5.8, -1.3, 9.7), (1.3, 5.8, 4.7, 9.7), (7.3, 5.8, 10.7, 9.7)], 'hospital': [(-8.5, -10, -3.5, 0), (-0.3, -10.3, 2.3, -9.3)], 'store': [(-11.1, -11, -8.3, 3), (-4.1, -11, -1.3, 3), (2.9, -11, 5.7, 3), (9, 0, 13, 8)], 'street': [(10, -3.9, 18, 0.3), (-24, -0.1, -16, 4.1)], 'park': [(-3.6, -5.3, 3.6, -3.0), (10, -0.5, 22, 8.5)], 'beach': [(-11.6, -6, -8.4, 0)]}
+
+FURNITURE.update({
+    "snow_town": [(4.2, -1.8, 7.8, 1.8)],                                     # snowman
+    "baseplate": [(-20.5, -22.5, -15.5, -17.5), (13.5, -26.5, 18.5, -21.5), (23.5, 1.5, 28.5, 6.5),
+                  (-30.5, 3.5, -25.5, 8.5)],                                  # coloured blocks
+})
