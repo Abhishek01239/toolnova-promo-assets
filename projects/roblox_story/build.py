@@ -29,6 +29,7 @@ from mcengine import overlay as ov                 # noqa: E402
 from mcengine import qc                            # noqa: E402
 from mcengine.render import render_video, mux, to_mp3  # noqa: E402
 from rbxengine.director import Director            # noqa: E402
+from rbxengine import sound as SND                 # noqa: E402  (extra moods + SFX)
 
 S = importlib.import_module(os.environ.get("STORY_MODULE", "story"))
 OUT = os.environ.get("MC_OUTPUT", os.path.join(HERE, "output"))
@@ -73,9 +74,23 @@ def zoom_punch(img, z):
     return np.asarray(Image.fromarray(img[y0:y0 + ch, x0:x0 + cw]).resize((w, h), Image.BILINEAR))
 
 
+def whip(img, k):
+    """Horizontal motion-blur smear for whip-pan transitions (k = -1..1)."""
+    if abs(k) < 0.02:
+        return img
+    h, w = img.shape[:2]
+    shift = int(140 * k)
+    acc = img.astype(np.float32)
+    n = 7
+    for i in range(1, n):
+        acc += np.roll(img, int(shift * i / n), axis=1)
+    out = acc / n
+    return np.clip(out * (1 + 0.15 * abs(k)), 0, 255).astype(np.uint8)
+
+
 def frame_fn(d, r):
     def frame(t):
-        img = zoom_punch(r.render(d.frame_spec(t)), d.zoom(t))
+        img = whip(zoom_punch(r.render(d.frame_spec(t)), d.zoom(t)), d.transition(t))
         layer = Image.new("RGBA", (img.shape[1], img.shape[0]), (0, 0, 0, 0))
         d.draw_overlay(t, layer)
         return ov.composite(img, layer)
@@ -97,7 +112,7 @@ def stills(d, r, times):
 def build_audio(d):
     mx = A.Mixer(d.duration)
     mx.add_voice(0.0, A.load_audio(VOICE_WAV), target_db=-16.0)
-    mx.add_music(A.compose(d.music_sections(), d.duration, bpm=S.META.get("bpm", 104)),
+    mx.add_music(SND.compose(d.music_sections(), d.duration, bpm=S.META.get("bpm", 104)),
                  gain_db=S.META.get("music_db", -15.0))
     for t, name, g, kw in d.sfx_events():
         mx.add_sfx(t, name, g, **kw)

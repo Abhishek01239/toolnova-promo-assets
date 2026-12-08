@@ -108,6 +108,13 @@ def _tile(t):
     return tx.ensure("c_" + t)
 
 
+SOLIDS = []          # (min xyz, max xyz) boxes the camera must stay out of; filled while a set is built
+
+
+def add_solid(lo, hi):
+    SOLIDS.append((np.array(lo, np.float32), np.array(hi, np.float32)))
+
+
 def cat(parts):
     parts = [p for p in parts if p is not None and len(p)]
     return np.concatenate(parts) if parts else np.zeros((0, VERT), np.float32)
@@ -135,6 +142,8 @@ def ensure_look(look):
     sk = lk["skin"]
     for e in tx.EXPRESSIONS:
         tx.ensure(f"face_{sk}_{e}")
+    for e in tx.TALKERS:
+        tx.ensure(f"face_{sk}_{e}-talk")
     st, sc, sa = lk["shirt"]
     tx.ensure(f"shirt|{st}|{sc}|{sa}")
     tx.ensure(f"pants|{lk['pants'][0]}|{lk['pants'][1]}")
@@ -205,6 +214,14 @@ def avatar(look, pos, yaw=0.0, pose=None, expr="smile", alpha=1.0, flash=0.0):
             az -= side * 1.0 * p["cross_arms"]
         if sit:
             ax = ax * (1 - sit) - 0.5 * sit
+        g = p.get("gesture", 0.0)
+        if g:
+            if side == -1:
+                ax += -1.05 * g
+                az += -0.25 * g
+            else:
+                ax += -0.35 * g
+                az += 0.12 * g
         if side == -1:
             if p.get("wave"):
                 w = p["wave"]
@@ -359,6 +376,13 @@ def prop_vertices(name, m, **kw):
     if name == "potion":
         return cat([box((0.5, 0.6, 0.5), "c_neon_green", matrix=m, offset=(0, 0.3, 0), emissive=0.6, alpha=0.85, **kw),
                     box((0.2, 0.25, 0.2), "c_glass", matrix=m, offset=(0, 0.72, 0), **kw)])
+    if name == "bag":
+        return cat([box((0.9, 1.1, 0.6), "c_tan", matrix=m, offset=(0, 0.55, 0), **kw),
+                    box((0.3, 0.35, 0.3), "c_red", matrix=m, offset=(-0.15, 1.2, 0), **kw),
+                    box((0.25, 0.4, 0.25), "c_lime", matrix=m, offset=(0.2, 1.2, 0.05), **kw)])
+    if name == "umbrella":
+        return cat([box((0.08, 2.2, 0.08), "c_dark_gray", matrix=m, offset=(0, 1.1, 0), **kw),
+                    rbox((2.6, 0.5, 2.6), "c_red", 0.25, matrix=m, offset=(0, 2.3, 0), n=3, **kw)])
     if name == "letter":
         return box((0.9, 0.6, 0.05), "c_cream", matrix=m, offset=(0, 0.3, 0), **kw)
     if name == "flashlight":
@@ -366,7 +390,7 @@ def prop_vertices(name, m, **kw):
     raise KeyError(f"unknown prop '{name}'")
 
 
-PROPS = ("phone", "coin", "pizza", "gift", "cake", "sword", "book", "flower", "key", "potion", "letter", "flashlight")
+PROPS = ("bag", "umbrella", "phone", "coin", "pizza", "gift", "cake", "sword", "book", "flower", "key", "potion", "letter", "flashlight")
 
 
 # ================================================================== renderer

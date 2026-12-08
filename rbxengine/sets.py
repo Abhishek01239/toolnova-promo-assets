@@ -11,6 +11,7 @@ Time of day: "day", "sunset", "night".
 """
 import numpy as np
 from .core import part, ball, cat, box, translate, rot_y
+from . import nature as N
 
 TIMES = {
     "day": dict(zenith=(0.28, 0.55, 0.98), horizon=(0.72, 0.86, 1.0), below=(0.6, 0.72, 0.85),
@@ -44,9 +45,10 @@ def env_for(time, indoor=False, fog=(70.0, 260.0)):
 
 
 class Set:
-    def __init__(self, name, verts, trans, env, marks, cam_yaw=(-180, 180), indoor=False):
+    def __init__(self, name, verts, trans, env, marks, cam_yaw=(-180, 180), indoor=False, paths=None):
         self.name, self.verts, self.trans, self.env, self.marks = name, verts, trans, env, marks
         self.cam_yaw, self.indoor = cam_yaw, indoor
+        self.paths = paths or []          # background walkers: list of ((x,y,z) start, (x,y,z) end)
 
 
 # ------------------------------------------------------------------ helpers
@@ -101,6 +103,9 @@ def tree(x, z, h=6, leaf="green", s=1.0):
 
 
 def house(x, z, w=14, d=12, h=9, wall="m_brick", roof="m_roof", yaw=0.0, lit=False, night=False):
+    from .core import add_solid
+    hw, hd = (w / 2 + 0.8, d / 2 + 0.8) if abs(np.sin(yaw)) < 0.5 else (d / 2 + 0.8, w / 2 + 0.8)
+    add_solid((x - hw, 0, z - hd), (x + hw, h + 3, z + hd))
     m = translate(x, 0, z) @ rot_y(yaw)
     win = "m_window_lit" if lit else ("m_window_night" if night else "m_window")
     parts = [box((w, h, d), wall, matrix=m, offset=(0, h / 2, 0)),
@@ -229,28 +234,50 @@ def street(time="day"):
     cols = ("m_brick", "cream", "sky", "peach", "mint", "lavender")
     for i, x in enumerate(range(-44, 45, 22)):
         v.append(house(x, -18, wall=cols[i % len(cols)], lit=night and i % 2 == 0, night=night))
-        v.append(house(x + 11, 20, wall=cols[(i + 3) % len(cols)], yaw=np.pi, lit=night and i % 2 == 1, night=night))
+        v.append(house(x + 11, 34, wall=cols[(i + 3) % len(cols)], yaw=np.pi, lit=night and i % 2 == 1, night=night))
         v.append(lamp(x + 6, -8.2, night))
-        v.append(tree(x - 9, -10.5))
+        v.append(N.oak(x - 9, -11.0, 1.0, seed=i) if i % 2 else N.birch(x - 9, -11.0, 0.9, seed=i))
+        v.append(N.bush(x + 5.5, -11.2, 0.9, seed=i + 10))
+        v.append(N.bush(x - 4.5, -11.2, 0.8, seed=i + 20))
+        v.append(N.flowers(x + 2.5, -10.6, 7, 1.0, seed=i + 30))
+        v.append(N.fence(x - 7, x + 7, -10.0))
+        v.append(N.bush(x + 5, 26.0, 0.9, seed=i + 40))
+        v.append(N.oak(x + 20, 27.5, 0.9, seed=i + 50))
+        v.append(N.flowers(x + 14, 25.5, 7, 1.0, seed=i + 60))
     v.append(car(14, -1.8, "red", np.pi / 2))
     v.append(car(-20, 2.0, "blue", -np.pi / 2))
-    return Set("street", cat(v), None, env_for(time), dict(
+    v.append(N.scatter((-70, -70, 70, -30), [], 28, seed=5, kinds=("oak", "pine", "birch", "bush"), min_gap=7))
+    v.append(N.scatter((-70, 44, 70, 75), [], 24, seed=6, kinds=("oak", "pine", "birch", "bush"), min_gap=7))
+    v.append(N.grass_tufts(-50, 10, 50, 22, 160, seed=9))
+    v.append(N.hills(160, 14, seed=2))
+    return Set("street", cat(v), None, env_for(time, fog=(80, 300)), dict(
         center=(0, 0.35, 6.5), a=(-2.5, 0.35, 6.5), b=(2.5, 0.35, 6.5), road=(0, 0.1, 0), house=(0, 0.35, -12),
-        far=(-30, 0.35, 6.5), corner=(25, 0.35, 6.5)))
+        far=(-30, 0.35, 6.5), corner=(25, 0.35, 6.5)),
+        paths=[((-45, 0.35, -6.5), (45, 0.35, -6.5)), ((45, 0.35, -6.0), (-45, 0.35, -6.0))])
 
 
 def park(time="day"):
-    v = [tiled(-70, -70, 70, 70, -0.01, "m_grass", step=14, th=0.3)]
-    for x, z, s in ((-14, -12, 1.3), (12, -16, 1.5), (-22, 8, 1.1), (20, 10, 1.2), (0, -30, 1.6), (-34, -20, 1.4),
-                    (34, -26, 1.3)):
-        v.append(tree(x, z, 6 * s, "green" if (x + z) % 3 else "lime", s))
+    autumn = time == "sunset"
+    v = [tiled(-90, -90, 90, 90, -0.01, "m_grass", step=15, th=0.3)]
     v += [part((0, 1.4, -4), (7, 0.3, 2), "wood"), part((0, 2.4, -5), (7, 1.6, 0.3), "wood"),
           part((-3, 0.7, -4), (0.4, 1.4, 1.8), "dark_gray"), part((3, 0.7, -4), (0.4, 1.4, 1.8), "dark_gray"),
-          tiled(-1.5, -40, 1.5, 40, 0.06, "sand", step=6, th=0.1)]
-    v.append(part((14, 0.08, 4), (10, 0.16, 8), "m_water", alpha=1.0))
-    return Set("park", cat(v), None, env_for(time), dict(
+          tiled(-1.6, -60, 1.6, 60, 0.06, "sand", step=6, th=0.12), tiled(-60, -9.5, 60, -7.0, 0.06, "sand", step=6, th=0.12)]
+    v.append(part((16, 0.06, 4), (12, 0.12, 9), "m_water"))
+    for k in range(10):                                        # pond rim stones
+        ang = k / 10 * 2 * np.pi
+        v.append(N.rock(16 + np.cos(ang) * 7.0, 4 + np.sin(ang) * 5.4, 0.45, seed=k))
+    v += [lamp(-5, -6, time == "night"), lamp(6, 9, time == "night")]
+    v.append(N.scatter((-70, -70, 70, 70), [(-4, -12, 4, 12), (-60, -11, 60, -6), (9, -2, 23, 10), (-8, -8, 8, 14)],
+                       70, seed=11, kinds=("oak", "pine", "birch", "bush", "rock", "flowers"),
+                       weights=(3, 2, 2, 3, 1, 3), min_gap=5.5, autumn=autumn))
+    v.append(N.grass_tufts(-30, -30, 30, 30, 260, seed=3))
+    v.append(N.flowers(-6, 3, 12, 1.8, seed=7))
+    v.append(N.flowers(7, -2, 10, 1.6, seed=8))
+    v.append(N.hills(170, 16, seed=4))
+    return Set("park", cat(v), None, env_for(time, fog=(80, 320)), dict(
         center=(0, 0, 3), a=(-2.5, 0, 3), b=(2.5, 0, 3), bench=(0, 0, -3.3), bench_l=(-1.8, 0, -3.3),
-        bench_r=(1.8, 0, -3.3), tree=(-14, 0, -9), pond=(14, 0, 0)))
+        bench_r=(1.8, 0, -3.3), tree=(-14, 0, -9), pond=(16, 0, -1.5)),
+        paths=[((-40, 0.06, -8.3), (40, 0.06, -8.3)), ((0, 0.06, -45), (0, 0.06, -12))])
 
 
 def baseplate(time="day"):
@@ -283,9 +310,14 @@ def beach(time="day"):
     v = [tiled(-70, -60, 70, 6, 0, "sand", step=14, th=0.6)]
     v.append(part((0, -0.2, 40), (160, 0.4, 70), "m_water"))
     v += [part((-10, 3, -6), (0.5, 6, 0.5), "white"), part((-10, 6.2, -6), (6, 0.4, 6), "red"),
-          part((-10, 0.1, -3), (3, 0.2, 6), "cyan"), tree(18, -14, 8, "green"), tree(-26, -20, 7, "lime")]
-    return Set("beach", cat(v), None, env_for(time), dict(
-        center=(0, 0, 0), a=(-2.5, 0, 0), b=(2.5, 0, 0), towel=(-10, 0.2, -3), water=(0, 0, 8)))
+          part((-10, 0.1, -3), (3, 0.2, 6), "cyan")]
+    v.append(N.scatter((-70, -60, 70, -9), [(-14, -10, -6, 0)], 22, seed=21, kinds=("palm", "bush", "rock"),
+                       weights=(5, 2, 2), min_gap=8))
+    v += [N.palm(14, -6, 1.1, seed=3), N.rock(20, 3, 1.2, seed=4), N.rock(-24, 2, 0.9, seed=5)]
+    v.append(N.hills(170, 10, seed=6, cols=("leaf_a", "hill")))
+    return Set("beach", cat(v), None, env_for(time, fog=(90, 320)), dict(
+        center=(0, 0, 0), a=(-2.5, 0, 0), b=(2.5, 0, 0), towel=(-10, 0.2, -3), water=(0, 0, 8)),
+        paths=[((-50, 0, -14), (50, 0, -14))])
 
 
 def snow_town(time="day"):
@@ -294,11 +326,15 @@ def snow_town(time="day"):
     for i, x in enumerate(range(-36, 37, 18)):
         v.append(house(x, -18, wall=("m_brick", "cream", "sky", "peach", "mint")[i % 5], lit=night or i % 2 == 0, night=night))
         v.append(part((x, 10.3, -18), (15, 0.6, 13), "snow"))
-        v.append(tree(x + 9, -6, 6, "dark_green"))
+        v.append(N.pine(x + 9, -7, 1.0, seed=i, snow=True))
     v += [ball((6, 1.4, 0), 1.6, "snow"), ball((6, 3.6, 0), 1.1, "snow"), ball((6, 5.2, 0), 0.8, "snow"),
           part((6, 5.2, 0.85), (0.2, 0.2, 0.6), "orange")]
-    return Set("snow_town", cat(v), None, env_for(time), dict(
-        center=(0, 0, 4), a=(-2.5, 0, 4), b=(2.5, 0, 4), snowman=(6, 0, 0), house=(0, 0, -11)))
+    v.append(N.scatter((-70, -70, 70, 70), [(-45, -26, 45, 12)], 40, seed=31, kinds=("pine", "rock"),
+                       weights=(6, 1), min_gap=7, snow=True))
+    v.append(N.hills(160, 14, seed=7, snow=True))
+    return Set("snow_town", cat(v), None, env_for(time, fog=(70, 280)), dict(
+        center=(0, 0, 4), a=(-2.5, 0, 4), b=(2.5, 0, 4), snowman=(6, 0, 0), house=(0, 0, -11)),
+        paths=[((-45, 0, -9.5), (45, 0, -9.5))])
 
 
 def spooky_forest(time="night"):
@@ -308,9 +344,9 @@ def spooky_forest(time="night"):
         x, z = r.uniform(-60, 60, 2)
         if abs(x) < 7 and -10 < z < 14:
             continue
-        h = r.uniform(7, 13)
-        v.append(cat([part((x, h / 2, z), (1.2, h, 1.2), "dark_brown"),
-                      part((x + 1.2, h * 0.7, z), (2.6, 0.5, 0.5), "dark_brown")]))
+        v.append(N.dead_tree(x, z, r.uniform(0.8, 1.3), seed=int(r.integers(0, 1 << 30))) if r.random() < 0.6
+                 else N.pine(x, z, r.uniform(0.9, 1.4), seed=int(r.integers(0, 1 << 30))))
+    v.append(N.scatter((-30, -30, 30, 30), [(-7, -16, 7, 14)], 14, seed=41, kinds=("rock", "bush"), min_gap=5))
     v += [part((0, 0.6, -14), (8, 1.2, 4), "dark_gray"), part((0, 3, -15.5), (2.4, 4.8, 1), "gray")]
     env = env_for("night" if time != "sunset" else "sunset", fog=(14, 70))
     env["fog"]["color"] = (0.05, 0.06, 0.1)
@@ -355,4 +391,9 @@ SETS = {"bedroom": bedroom, "kitchen": kitchen, "living_room": living_room, "cla
 
 
 def build(name, time="day", **kw):
-    return SETS[name](time, **kw) if name != "spooky_forest" else SETS[name](time)
+    from . import core
+    core.SOLIDS.clear()
+    st = SETS[name](time, **kw) if name != "spooky_forest" else SETS[name](time)
+    st.solids = list(core.SOLIDS) if not st.indoor else []
+    core.SOLIDS.clear()
+    return st

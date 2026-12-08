@@ -103,6 +103,10 @@ class ShadowRenderer(Renderer):
         self.shadow_tex.compare_func = ''           # read raw depth; we compare in the shader
         self.shadow_fbo = ctx.framebuffer(depth_attachment=self.shadow_tex)
         self._depth_vaos = {}
+        self.dof_w, self.dof_h = width // 2, height // 2
+        self.cam_depth = ctx.depth_texture((self.dof_w, self.dof_h))
+        self.cam_depth.compare_func = ''
+        self.cam_fbo = ctx.framebuffer(depth_attachment=self.cam_depth)
 
     def _depth_vao(self, buf):
         return self.ctx.vertex_array(self.depth_prog, [(buf, "3f 36x", "in_pos")])
@@ -223,4 +227,42 @@ class ShadowRenderer(Renderer):
         ctx.copy_framebuffer(self.fbo, self.fbo_ms)
         raw = self.fbo.read(components=3)
         img = np.frombuffer(raw, np.uint8).reshape(self.h, self.w, 3)[::-1]
+        dof = float(fs.get("dof", 0.0))
+        if dof > 0.01:
+            img = self._depth_of_field(fs, vp, eye, tgt, cam, img, dof)
         return post_process(img, dict(fs.get("post", {})))
+
+    def _depth_of_field(self, fs, vp, eye, tgt, cam, img, amount):
+        """Blur what is far from the focus distance (the camera target), like a phone portrait shot."""
+        from PIL import Image, ImageFilter
+        ctx = self.ctx
+        self.cam_fbo.use()
+        ctx.viewport = (0, 0, self.dof_w, self.dof_h)
+        self.cam_fbo.clear(depth=1.0)
+        ctx.enable(moderngl.DEPTH_TEST)
+        ctx.disable(moderngl.BLEND)
+        self.depth_prog["light_vp"].write(vp.T.astype(np.float32).tobytes())
+        for key in fs.get("static", []):
+            m = self.static.get(key)
+            if m:
+                if key not in self._depth_vaos:
+                    self._depth_vaos[key] = self._depth_vao(m[0])
+                self._depth_vaos[key].render(moderngl.TRIANGLES)
+        dyn = fs.get("dynamic")
+        if dyn is not None and len(dyn):
+            buf = ctx.buffer(np.ascontiguousarray(dyn, np.float32).tobytes())
+            vao = self._depth_vao(buf)
+            vao.render(moderngl.TRIANGLES)
+            vao.release(); buf.release()
+        ctx.enable(moderngl.BLEND)
+        d = np.frombuffer(self.cam_depth.read(), np.float32).reshape(self.dof_h, self.dof_w)[::-1]
+        n, f = cam.get("near", 0.1), cam.get("far", 500.0)
+        lin = 2 * n * f / (f + n - (2 * d - 1) * (f - n))
+        focus = float(np.linalg.norm(tgt - eye))
+        coc = np.clip((lin - focus * 1.25) / (focus * 1.4 + 2.0), 0, 1) * amount       # blur only behind focus
+        mask = Image.fromarray((coc * 255).astype(np.uint8)).resize((self.w, self.h), Image.BILINEAR)
+        mask = mask.filter(ImageFilter.GaussianBlur(4))
+        src = Image.fromarray(img)
+        small = src.resize((self.w // 3, self.h // 3), Image.BILINEAR).filter(ImageFilter.GaussianBlur(3.2))
+        blur = small.resize((self.w, self.h), Image.BILINEAR)
+        return np.asarray(Image.composite(blur, src, mask))

@@ -8,7 +8,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 TS = 64            # tile size (px)
-GRID = 16          # atlas = 16 x 16 tiles = 1024 px
+GRID = 24          # atlas = 24 x 24 tiles = 1536 px
 ATLAS_PX = TS * GRID
 SS = 4             # supersampling for smooth drawn decals
 
@@ -30,6 +30,10 @@ PALETTE = {
     "sand": (232, 210, 150), "water": (60, 140, 220), "wood": (165, 112, 68), "dark_wood": (95, 62, 40),
     "brick": (170, 75, 60), "glass": (170, 220, 245), "neon_pink": (255, 80, 200), "neon_blue": (60, 200, 255),
     "neon_green": (90, 255, 120), "snow": (240, 246, 252), "ice": (180, 225, 245), "lava": (255, 110, 30),
+    "leaf_a": (70, 152, 62), "leaf_b": (98, 178, 72), "leaf_c": (52, 124, 58), "pine": (38, 102, 66),
+    "bark": (112, 76, 50), "birch": (236, 233, 224), "rock": (132, 132, 138), "rock_dark": (100, 101, 110),
+    "hill": (104, 168, 86), "hill_far": (128, 182, 122), "palm_leaf": (82, 162, 70),
+    "leaf_orange": (232, 130, 45), "leaf_red": (200, 60, 45), "leaf_yellow": (240, 195, 60),
 }
 SKINS = {"yellow": (245, 205, 48), "light": (250, 214, 180), "tan": (222, 170, 120),
          "brown": (160, 105, 70), "dark": (100, 65, 45), "pale": (235, 235, 230), "green": (120, 200, 110)}
@@ -78,7 +82,26 @@ def _add(name, arr):
 
 
 # ------------------------------------------------------------------ faces
+TALKERS = ("smile", "happy", "grin", "sad", "cry", "scared", "angry", "smirk", "worried", "neutral", "love", "evil")
+
+
 def _face(skin, expr):
+    if expr.endswith("-talk"):
+        base = expr[:-5]
+        arr = _face(skin, base)
+        im = Image.fromarray(arr).resize((TS * SS, TS * SS), Image.LANCZOS)
+        d = ImageDraw.Draw(im)
+        k = TS * SS / 64.0
+        d.rounded_rectangle([20 * k, 36 * k, 44 * k, 58 * k], radius=6 * k, fill=SKINS[skin] + (255,))
+        if base in ("cry",):          # redraw tear streaks
+            for cx in (22, 42):
+                d.rounded_rectangle([(cx - 2) * k, 36 * k, (cx + 2) * k, 60 * k], radius=2 * k, fill=(110, 190, 255, 230))
+        w = 7 if base in ("sad", "worried", "scared", "cry") else 9
+        d.chord([(32 - w) * k, 40 * k, (32 + w) * k, 54 * k], 0, 360, fill=(25, 25, 30, 255))
+        d.chord([(32 - w * 0.6) * k, 47 * k, (32 + w * 0.6) * k, 54 * k], 0, 180, fill=(230, 90, 100, 255))
+        if base in ("happy", "grin", "smile", "love"):
+            d.rectangle([(32 - w + 2) * k, 40 * k, (32 + w - 2) * k, 42.5 * k], fill=(255, 255, 255, 255))
+        return np.array(im.resize((TS, TS), Image.LANCZOS))
     s = SS
     im, d = _canvas(SKINS[skin])
     W = TS * s

@@ -1,0 +1,91 @@
+"""Sample episode showing every feature (rain, chat bubbles, name tags, walkers, talking, new moods)."""
+
+META = {"title": "The Number Above My Head 👀", "slug": "friend_count", "voice": "rbx_storyteller"}
+
+CAST = {
+    "me": dict(name="Leo", skin="tan", shirt=("hoodie", "teal", "white"), pants=("navy", "white"), hair=("messy", "dark_brown")),
+    "mia": dict(name="Mia", skin="light", shirt=("star", "pink", "white"), pants=("lavender", "white"),
+                hair=("long", "yellow"), accessory=("bow", "hot_pink")),
+    "grandpa": dict(name="Mr. Hale", skin="pale", shirt=("plain", "brown", "white"), pants=("dark_gray", "black"),
+                    hair=("short", "light_gray"), accessory=("glasses", "dark_gray"), height=0.95),
+    "k1": dict(name="Sam", skin="brown", shirt=("jacket", "red", "dark_red"), pants=("black", "white"), hair=("cap", "blue")),
+    "k2": dict(name="Ava", skin="dark", shirt=("stripes", "yellow", "white"), pants=("blue", "white"), hair=("bun", "black")),
+    "k3": dict(name="Noah", skin="yellow", shirt=("lightning", "navy", "yellow"), pants=("dark_gray", "red"), hair=("spiky", "orange")),
+}
+
+LINES = [
+    "[suspenseful] In this world, the number above your head shows how many friends you have.",
+    "Mia, the most popular girl in school? Two thousand.",
+    "[sad] Me? Zero. Every single day, I checked. Every single day... zero.",
+    "Then one rainy afternoon, an old man dropped all his groceries.",
+    "Everyone just walked right past him. Nobody even looked.",
+    "[determined] So I carried every bag home with him, six blocks, in the pouring rain.",
+    "[curious] The next morning, my number didn't say one.",
+    "[excited] It said four hundred! He was the principal's grandpa... and he told everyone.",
+    "[relieved] And now, every time someone needs help... I'm the first one there.",
+    "[curious] So... what would yours say?",
+]
+
+SHOTS = [
+    dict(line=0, set="street", time="day", mood="suspense",
+         actors={"me": dict(mark="center", yaw="cam", expr="worried", talk=True, tag="Leo • 0 friends"),
+                 "k1": dict(mark=[-5, 0.35, 8.5], yaw=30, expr="smile", tag="Sam • 87 friends"),
+                 "k2": dict(mark=[5, 0.35, 8.0], yaw=-30, expr="happy", tag="Ava • 142 friends")},
+         cam=dict(shot="medium", on="me", yaw=-12, move="push"), sfx=[["chime", "number"]]),
+    dict(line=1, set="hallway", time="day", mood="funny",
+         actors={"mia": dict(mark="mid", yaw="cam", expr="happy", tag="Mia • 2,000 friends", pose_at=[["Two", {"wave": 1.0}]]),
+                 "k1": dict(mark=[-3, 0, -12.5], yaw="face:mia", expr="love"),
+                 "k2": dict(mark=[3, 0, -12.5], yaw="face:mia", expr="love"),
+                 "k3": dict(mark=[0, 0, -16], yaw="face:mia", expr="happy", pose=dict(bounce=0.6))},
+         say=[dict(who="mia", text="Hi everyone!!", at="Mia", dur=1.8)],
+         cam=dict(shot="medium", on="mia", yaw=0, move="pull"), sfx=[["sparkle", "Two"]]),
+    dict(line=2, set="bedroom", time="night", mood="sad",
+         actors={"me": dict(mark="a", yaw="cam", expr="sad", talk=True, tag="Leo • 0 friends", pose=dict(shrug=0.4),
+                            expr_at=[["day...", "cry"]])},
+         cam=dict(shot="close", on="me", yaw=10, move="push"), fx=dict(sat=0.75), tags=True),
+    dict(line=3, set="street", time="day", weather="rain", mood="suspense",
+         actors={"grandpa": dict(mark="b", yaw=-70, expr="shocked", pose=dict(arms_up=0.5)),
+                 "me": dict(mark=[-6, 0.35, 6.5], yaw="face:grandpa", expr="worried")},
+         props=[dict(name="bag", mark=[3.6, 0.35, 7.6], yaw=40), dict(name="bag", mark=[1.4, 0.35, 7.9], yaw=-20)],
+         say=[dict(who="grandpa", text="Oh no, my groceries!", at="dropped", dur=1.9)],
+         cam=dict(shot="wide", on="grandpa", yaw=25, move="push"), sfx=[["thud", "dropped"], ["gasp", "groceries."]]),
+    dict(line=4, set="street", time="day", weather="rain", crowd=6,
+         actors={"grandpa": dict(mark="b", yaw=-30, expr="sad"),
+                 "k1": dict(mark=[-14, 0.35, 5.6], walk_to=[16, 0.35, 5.6], walk_at=0.0, speed=5.0, expr="neutral"),
+                 "k2": dict(mark=[14, 0.35, 7.6], walk_to=[-16, 0.35, 7.6], walk_at=0.2, speed=4.5, expr="smirk")},
+         props=[dict(name="bag", mark=[3.6, 0.35, 7.6], yaw=40)],
+         cam=dict(shot="wide", on="grandpa", yaw=-15, move="pan")),
+    dict(line=5, set="street", time="sunset", weather="rain", mood="build",
+         actors={"me": dict(mark=[-10, 0.35, 6.5], walk_to=[10, 0.35, 6.5], walk_at=0.1, speed=3.2,
+                            expr="happy", hold="bag", talk=True),
+                 "grandpa": dict(mark=[-12, 0.35, 7.2], walk_to=[8, 0.35, 7.2], walk_at=0.1, speed=3.2,
+                                 expr="smile", hold="umbrella")},
+         say=[dict(who="me", text="I got you!", at="carried", dur=1.6)],
+         cam=dict(shot="wide", on="me", yaw=60, move="crane")),
+    dict(line=6, set="bedroom", time="day", mood="silence",
+         actors={"me": dict(mark="a", yaw="cam", expr="sleep", tag="Leo • ? friends", expr_at=[["morning,", "shocked"]])},
+         cam=dict(shot="medium", on="me", yaw=-10, move="push"), tags=True, sfx=[["heartbeat", "number"]]),
+    dict(line=7, set="classroom", time="day", mood="epic",
+         actors={"me": dict(mark="center", yaw="cam", expr="shocked", tag="Leo • 400 friends",
+                            expr_at=[["hundred!", "happy"]], pose_at=[["hundred!", {"arms_up": 1.0}]]),
+                 "k1": dict(mark="a", yaw="face:me", expr="shocked"), "k2": dict(mark="b", yaw="face:me", expr="happy"),
+                 "k3": dict(mark=[5.5, 0, 2.5], yaw="face:me", expr="grin", pose=dict(bounce=0.7)),
+                 "grandpa": dict(mark="teacher", yaw="face:me", expr="happy", pose_at=[["told", {"wave": 1.0}]])},
+         say=[dict(who="k2", text="WOW, 400?!", at="said", dur=1.5)],
+         cam=dict(shot="wide", on="me", yaw=0, move="push"), fx=dict(flash="four", zoom_word="hundred!"),
+         sfx=[["sting", "four"]]),
+    dict(line=8, set="park", time="day", mood="wholesome",
+         actors={"me": dict(mark="bench_l", yaw="cam", expr="happy", tag="Leo • 400 friends"),
+                 "grandpa": dict(mark="bench_r", yaw="face:me", expr="smile", pose=dict(wave=0.0)),
+                 "k3": dict(mark=[-4.5, 0, -1], yaw="face:me", expr="happy")},
+         cam=dict(shot="two", on="me", other="grandpa", yaw=15, move="push")),
+    dict(line=9, set="park", time="sunset", mood="wholesome",
+         actors={"me": dict(mark="center", yaw="cam", expr="smirk", talk=True, pose=dict(shrug=0.8))},
+         cam=dict(shot="close", on="me", yaw=-15, move="push")),
+]
+
+STORY = dict(lines=LINES, cast=CAST, shots=SHOTS,
+             keywords={"ZERO": (255, 90, 90), "HUNDRED": (255, 221, 0), "FOUR": (255, 221, 0), "KIND": (120, 230, 140)})
+
+DESCRIPTION = "In this world, everyone can see how many friends you have. Mine was always zero... until one rainy day. 👀\n\nWhat would YOUR number say? 👇\n\nUnofficial fan animation. Roblox is a trademark of Roblox Corporation.\n#roblox #robloxanimation #robloxstory #shorts\nStory: S1 in-this-world · street"
+TAGS = ["roblox", "roblox animation", "roblox story", "in this world", "friends", "kindness", "story time"]
