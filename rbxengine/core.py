@@ -138,6 +138,11 @@ DEFAULT_LOOK = dict(skin="yellow", shirt=("plain", "blue", "white"), pants=("dar
 
 
 def ensure_look(look):
+    look = dict(look)
+    if look.get("preset"):                       # ready-made attractive hero looks (rbxengine/heroes.py)
+        from .heroes import hero_look
+        base = hero_look(look.pop("preset"))
+        look = dict(base, **look)
     lk = dict(DEFAULT_LOOK, **look)
     sk = lk["skin"]
     for e in tx.EXPRESSIONS:
@@ -306,6 +311,25 @@ def hair_vertices(hair, hm, hs, **kw):
             rb((0.42, 0.95, 0.42), (0, -0.3, 0), 0.2, m=m, n=3)
     elif style == "fringe":
         rb((w + 0.1, 0.42, 0.28), (0, top - 0.25, h + 0.04), 0.14)
+    elif style == "swoop":                       # big side-swept hero hair with volume
+        rb((w + 0.22, 0.5, hs + 0.2), (0, top + 0.12, -0.02), 0.24, n=5)
+        for x, z, a, sz in ((-0.32, 0.38, 0.55, 0.8), (0.0, 0.42, 0.35, 0.85), (0.32, 0.36, 0.2, 0.75)):
+            m = hm @ translate(x, top + 0.1, z) @ rot_z(a) @ rot_x(0.35)
+            rb((0.62 * sz, 0.4, 0.62), (0.18, 0.12, 0), 0.18, m=m, n=3)
+        m = hm @ translate(0.42, top - 0.08, h + 0.08) @ rot_z(-0.5)
+        rb((0.5, 0.62, 0.26), (0, -0.1, 0), 0.12, m=m, n=3)
+    elif style == "fluffy":                      # soft layered curls all over
+        for x, y, z in ((-0.42, 0.18, 0.2), (0.0, 0.3, 0.3), (0.42, 0.18, 0.2), (-0.3, 0.32, -0.2),
+                        (0.3, 0.32, -0.2), (0.0, 0.4, 0.0), (-0.5, -0.05, -0.1), (0.5, -0.05, -0.1), (0.0, 0.0, -0.5)):
+            rb((0.58, 0.48, 0.58), (x, top + y, z), 0.24, n=4)
+    elif style == "wavy_long":                   # long voluminous hair with a side part
+        rb((w + 0.24, 0.46, hs + 0.2), (0, top + 0.08, -0.02), 0.24, n=5)
+        rb((w + 0.3, hs * 1.85, 0.44), (0, top - hs * 0.95, -h - 0.1), 0.2)
+        for sx in (1, -1):
+            rb((0.3, hs * 1.55, 0.7), (sx * (w / 2 + 0.1), top - hs * 0.85, -0.18), 0.14)
+            rb((0.36, 0.4, 0.5), (sx * (w / 2 + 0.12), top - hs * 1.7, 0.05), 0.17, n=3)
+        m = hm @ translate(-0.3, top + 0.02, h + 0.06) @ rot_z(0.45)
+        rb((0.62, 0.34, 0.24), (0, 0, 0), 0.12, m=m, n=3)
     elif style == "cap":
         rb((w + 0.16, 0.5, hs + 0.16), (0, top + 0.02, 0), 0.24, n=5)
         rb((w * 0.9, 0.09, 0.65), (0, top - 0.12, h + 0.32), 0.04, n=2)

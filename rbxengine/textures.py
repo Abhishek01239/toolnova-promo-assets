@@ -25,7 +25,7 @@ PALETTE = {
     "purple": (130, 75, 200), "violet": (175, 110, 230), "pink": (245, 130, 185), "hot_pink": (240, 60, 140),
     "brown": (120, 80, 50), "dark_brown": (70, 45, 30), "tan": (210, 175, 125), "beige": (232, 214, 180),
     "cream": (250, 240, 215), "mint": (170, 235, 200), "sky": (150, 205, 250), "lavender": (200, 180, 240),
-    "peach": (250, 190, 150), "maroon": (110, 35, 60), "gold": (230, 180, 40), "silver": (190, 195, 205),
+    "peach": (250, 190, 150), "maroon": (110, 35, 60), "gold": (230, 180, 40), "blonde": (240, 205, 100), "ginger": (215, 105, 40), "royal_blue": (45, 85, 230), "silver": (190, 195, 205),
     "asphalt": (62, 64, 70), "concrete": (170, 170, 168), "grass": (78, 186, 62), "dirt": (130, 95, 60),
     "sand": (236, 200, 128), "water": (60, 140, 220), "wood": (165, 112, 68), "dark_wood": (95, 62, 40),
     "brick": (170, 75, 60), "glass": (170, 220, 245), "neon_pink": (255, 80, 200), "neon_blue": (60, 200, 255),
@@ -284,6 +284,37 @@ def _shirt_front(style, col, acc):
     elif style == "lightning":
         d.polygon([(36 * k, 8 * k), (22 * k, 34 * k), (31 * k, 34 * k), (26 * k, 56 * k), (42 * k, 26 * k),
                    (33 * k, 26 * k)], fill=a)
+    elif style == "varsity":                     # two-tone varsity jacket with a big letter
+        from mcengine.overlay import font
+        d.rectangle([27 * k, 0, 37 * k, W], fill=color("white") + (255,))
+        d.rectangle([0, 56 * k, W, W], fill=a)
+        d.rectangle([0, 0, W, 4 * k], fill=a)
+        d.line([(32 * k, 0), (32 * k, W)], fill=(40, 40, 40, 255), width=int(1.5 * k))
+        d.text((18 * k, 26 * k), "G", font=font(20 * k), fill=a, anchor="mm",
+               stroke_width=int(1.8 * k), stroke_fill=tuple(int(c * 0.45) for c in color(col)) + (255,))
+    elif style == "denim":                       # denim jacket open over a coloured tee
+        d.rectangle([22 * k, 0, 42 * k, W], fill=a)
+        for x0, x1 in ((0, 22), (42, 64)):
+            d.rectangle([x0 * k, 0, x1 * k, W], fill=color(col) + (255,))
+        for x in (10, 54):
+            d.rounded_rectangle([(x - 6) * k, 18 * k, (x + 6) * k, 28 * k], radius=2 * k,
+                                fill=tuple(int(c * 0.82) for c in color(col)) + (255,))
+        d.line([(22 * k, 0), (22 * k, W)], fill=color("gold") + (255,), width=int(1 * k))
+        d.line([(42 * k, 0), (42 * k, W)], fill=color("gold") + (255,), width=int(1 * k))
+    elif style == "hoodie_star":                 # hoodie with a bold star graphic
+        dk = tuple(int(c * 0.8) for c in color(col)) + (255,)
+        d.polygon([(20 * k, 0), (32 * k, 12 * k), (44 * k, 0)], fill=dk)
+        cx, cy, R, r = 32, 32, 13, 5.5
+        pts = [((cx + (R if i % 2 == 0 else r) * np.cos(-np.pi / 2 + i * np.pi / 5)) * k,
+                (cy + (R if i % 2 == 0 else r) * np.sin(-np.pi / 2 + i * np.pi / 5)) * k) for i in range(10)]
+        d.polygon(pts, fill=a, outline=(255, 255, 255, 255))
+        d.rounded_rectangle([16 * k, 48 * k, 48 * k, 60 * k], radius=4 * k, fill=dk)
+    elif style == "flame":                       # flame graphic tee
+        for i, x in enumerate(range(4, 64, 10)):
+            hgt = (18, 30, 24, 34, 22, 28)[i % 6]
+            d.polygon([(x * k, W), ((x + 5) * k, (64 - hgt) * k), ((x + 10) * k, W)], fill=a)
+            d.polygon([((x + 2) * k, W), ((x + 5) * k, (64 - hgt * 0.55) * k), ((x + 8) * k, W)],
+                      fill=color("yellow") + (255,))
     return _down(im)
 
 
