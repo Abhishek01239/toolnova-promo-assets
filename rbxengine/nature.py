@@ -97,9 +97,9 @@ def bush(x, z, s=1.0, seed=0, col=None):
         r = rg.uniform(0.7, 1.1) * s
         out.append(rbox((r * 2, r * 1.6, r * 2), tones[i], r * 0.8,
                         matrix=translate(x + rg.uniform(-0.8, 0.8) * s, r * 0.7, z + rg.uniform(-0.6, 0.6) * s), n=4))
-    if rg.random() < 0.5:
-        for _ in range(4):
-            out.append(rbox((0.22, 0.22, 0.22), ("pink", "white", "yellow", "red")[int(rg.integers(0, 4))], 0.1,
+    if col is None and rg.random() < 0.8:                      # most bushes are in bloom
+        for _ in range(7):
+            out.append(rbox((0.22, 0.22, 0.22), ("pink", "white", "yellow", "red", "violet", "orange")[int(rg.integers(0, 6))], 0.1,
                             matrix=translate(x + rg.uniform(-1, 1) * s, rg.uniform(1.0, 1.5) * s, z + rg.uniform(-0.8, 0.8) * s), n=2))
     return cat(out)
 
@@ -201,4 +201,40 @@ def scatter(rect, avoid, count, seed=0, kinds=("oak", "pine", "birch", "bush", "
             out.append(rock(x, z, s * 0.8, sd))
         elif k == "flowers":
             out.append(flowers(x, z, 10, 1.5, sd))
+    return cat(out)
+
+
+def flower_bed(x, z, w=5.0, d=2.2, seed=0):
+    """A dense, colourful flower bed with a low wooden border."""
+    rg = np.random.default_rng(seed)
+    out = [rbox((w, 0.3, d), "dirt", 0.1, matrix=translate(x, 0.15, z), n=1)]
+    for sx in (-1, 1):
+        out.append(rbox((0.25, 0.45, d + 0.25), "wood", 0.08, matrix=translate(x + sx * w / 2, 0.22, z), n=1))
+    for sz in (-1, 1):
+        out.append(rbox((w + 0.25, 0.45, 0.25), "wood", 0.08, matrix=translate(x, 0.22, z + sz * d / 2), n=1))
+    rows = max(2, int(d / 0.55))
+    cols = max(3, int(w / 0.5))
+    palette = ("pink", "yellow", "red", "violet", "orange", "white")
+    band = [palette[int(rg.integers(0, 6))] for _ in range(rows)]
+    for r in range(rows):
+        for c in range(cols):
+            fx = x - w / 2 + (c + 0.5) * w / cols + rg.uniform(-0.12, 0.12)
+            fz = z - d / 2 + (r + 0.5) * d / rows + rg.uniform(-0.1, 0.1)
+            h = rg.uniform(0.45, 0.75)
+            out.append(rbox((0.42, 0.3, 0.42), "leaf_b", 0.14, matrix=translate(fx, 0.35, fz), n=1))
+            out.append(rbox((0.34, 0.2, 0.34), band[r] if rg.random() < 0.8 else palette[int(rg.integers(0, 6))], 0.1,
+                            matrix=translate(fx, h + 0.1, fz), n=2))
+    return cat(out)
+
+
+def planter(x, z, seed=0):
+    """A street planter box overflowing with flowers."""
+    rg = np.random.default_rng(seed)
+    col = ("white", "orange", "dark_gray")[int(rg.integers(0, 3))]
+    add_solid((x - 0.9, 0, z - 0.9), (x + 0.9, 2.0, z + 0.9), kind="tree")
+    out = [rbox((1.8, 1.0, 1.8), col, 0.18, matrix=translate(x, 0.85, z), n=2),
+           rbox((1.6, 0.5, 1.6), "leaf_a", 0.4, matrix=translate(x, 1.5, z), n=3)]
+    for _ in range(9):
+        out.append(rbox((0.3, 0.2, 0.3), ("pink", "yellow", "red", "violet", "orange")[int(rg.integers(0, 5))], 0.1,
+                        matrix=translate(x + rg.uniform(-0.7, 0.7), rg.uniform(1.7, 1.95), z + rg.uniform(-0.7, 0.7)), n=2))
     return cat(out)

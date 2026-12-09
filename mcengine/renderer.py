@@ -369,6 +369,13 @@ def post_process(img, post):
     f -= g
     f *= sat
     f += g
+    vib = post.get("vibrance", 0.0)                 # extra boost for dull colours, gentle on already-vivid ones
+    if vib > 0:
+        chroma = f.max(axis=2, keepdims=True) - f.min(axis=2, keepdims=True)
+        g2 = f.mean(axis=2, keepdims=True)
+        f -= g2
+        f *= 1 + vib * np.clip(1 - chroma * 1.6, 0, 1)
+        f += g2
     c = post.get("contrast", 1.06)
     f -= 0.5
     f *= c

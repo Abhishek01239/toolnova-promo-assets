@@ -10,15 +10,15 @@
 Time of day: "day", "sunset", "night".
 """
 import numpy as np
-from .core import part, ball, cat, box, translate, rot_y
+from .core import part, ball, cat, box, translate, rot_y, rbox
 from . import nature as N
 
 TIMES = {
-    "day": dict(zenith=(0.28, 0.55, 0.98), horizon=(0.72, 0.86, 1.0), below=(0.6, 0.72, 0.85),
+    "day": dict(zenith=(0.14, 0.45, 1.0), horizon=(0.55, 0.8, 1.0), below=(0.6, 0.72, 0.85),
                 sun_dir=(0.45, 0.75, 0.35), sun_vis=1.0, moon_vis=0.0, stars=0.0, clouds=0.55,
                 cloud_lit=(1.0, 1.0, 1.0), cloud_dark=(0.85, 0.9, 0.98),
-                sun=(1.0, 0.96, 0.9), ambient=(0.78, 0.80, 0.86), fog=(0.75, 0.86, 1.0), exposure=1.0),
-    "sunset": dict(zenith=(0.25, 0.25, 0.62), horizon=(1.0, 0.6, 0.35), below=(0.6, 0.42, 0.45),
+                sun=(1.0, 0.95, 0.84), ambient=(0.80, 0.80, 0.86), fog=(0.62, 0.8, 1.0), exposure=1.04),
+    "sunset": dict(zenith=(0.3, 0.2, 0.66), horizon=(1.0, 0.52, 0.25), below=(0.6, 0.42, 0.45),
                    sun_dir=(0.8, 0.2, 0.4), sun_vis=1.0, moon_vis=0.0, stars=0.05, clouds=0.5,
                    cloud_lit=(1.0, 0.75, 0.55), cloud_dark=(0.6, 0.45, 0.6),
                    sun=(1.0, 0.75, 0.55), ambient=(0.66, 0.6, 0.7), fog=(0.95, 0.68, 0.55), exposure=1.05),
@@ -287,6 +287,9 @@ def street(time="day"):
         v.append(N.bush(x + 5, 26.0, 0.9, seed=i + 40))
         v.append(N.oak(x + 20, 27.5, 0.9, seed=i + 50))
         v.append(N.flowers(x + 14, 25.5, 7, 1.0, seed=i + 60))
+        v.append(N.planter(x - 6.5, 11.0, seed=i + 70))
+        v.append(N.planter(x + 9.5, 11.0, seed=i + 80))
+        v.append(N.flower_bed(x + 4, 13.5, 5.0, 2.2, seed=i + 90))
     signs = [("BAKERY", "maroon"), ("CAFE", "dark_green"), ("TOYS", "navy"), ("BOOKS", "dark_brown"), ("PIZZA", "red")]
     for i, x in enumerate(range(-44, 45, 22)):
         txt, bg = signs[i % len(signs)]
@@ -325,6 +328,8 @@ def park(time="day"):
     v.append(N.grass_tufts(-30, -30, 30, 30, 260, seed=3))
     v.append(N.flowers(-6, 3, 12, 1.8, seed=7))
     v.append(N.flowers(7, -2, 10, 1.6, seed=8))
+    v += [N.flower_bed(-8, 9, 6.0, 2.6, seed=12), N.flower_bed(6.5, 13, 5.0, 2.2, seed=13),
+          N.flower_bed(-13, -1, 2.4, 5.0, seed=14), N.flower_bed(26, 12, 5.0, 2.2, seed=15)]
     v.append(N.hills(170, 16, seed=4))
     return Set("park", cat(v), None, env_for(time, fog=(80, 320)), dict(
         center=(0, 0, 3), a=(-2.5, 0, 3), b=(2.5, 0, 3), bench=(0, 0, -3.3), bench_l=(-1.8, 0, -3.3),
@@ -366,6 +371,10 @@ def beach(time="day"):
     v.append(N.scatter((-70, -60, 70, -9), [(-14, -10, -6, 0)], 22, seed=21, kinds=("palm", "bush", "rock"),
                        weights=(5, 2, 2), min_gap=8))
     v += [N.palm(14, -6, 1.1, seed=3), N.rock(20, 3, 1.2, seed=4), N.rock(-24, 2, 0.9, seed=5)]
+    for k, (ux, uz, uc, tc) in enumerate(((-22, -8, "yellow", "pink"), (24, -10, "cyan", "orange"), (34, -4, "pink", "lime"))):
+        v += [part((ux, 2.4, uz), (0.25, 4.8, 0.25), "white"), rbox((5.4, 1.1, 5.4), uc, 0.55, matrix=translate(ux, 5.0, uz), n=4),
+              part((ux + 2.2, 0.1, uz + 1), (2.6, 0.2, 5), tc)]
+    v.append(N.flower_bed(-4, -14, 6.0, 2.0, seed=16))
     v.append(N.hills(170, 10, seed=6, cols=("leaf_a", "hill")))
     return Set("beach", cat(v), None, env_for(time, fog=(90, 320)), dict(
         center=(0, 0, 0), a=(-2.5, 0, 0), b=(2.5, 0, 0), towel=(-10, 0.2, -3), water=(0, 0, 8)),

@@ -517,7 +517,11 @@ class Director:
         self._labels = self._project(cam, labels)
         env = st.env
         fx = sh.get("fx", {})
-        post = dict(bloom=0.22, bloom_threshold=0.82, saturation=fx.get("sat", 1.18), contrast=1.06, vignette=0.22)
+        sat = fx.get("sat", 1.34)
+        if sat >= 1.0:                                   # vivid by default; only deliberate grading (flashback) goes lower
+            sat = max(sat, 1.3)
+        post = dict(bloom=0.28, bloom_threshold=0.8, saturation=sat, contrast=1.1, vignette=0.18,
+                    vibrance=0.45 if sat >= 1.0 else 0.0, highlight_tint=(1.04, 1.01, 0.95))
         if fx.get("tint"):
             post["tint"] = fx["tint"]
         if fx.get("flash") is not None:
