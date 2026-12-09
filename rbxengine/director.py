@@ -689,10 +689,12 @@ class Director:
         return out
 
     def sfx_events(self):
+        from . import sound as A_SFX_MOD  # noqa: N806
         ev = []
         for i, sh in enumerate(self.shots):
             if i:
-                ev.append((sh["t0"], "whoosh", -16.0, dict(dur=0.35, seed=i)))
+                lead = 0.16 if getattr(A_SFX_MOD, "EARSHOT_ACTIVE", False) else 0.0   # Earshot whoosh peaks 0.16 s in
+                ev.append((sh["t0"] - lead, "whoosh", -17.0, dict(seed=i)))
             for item in sh.get("sfx", []):
                 name, ref = item[0], item[1] if len(item) > 1 else 0.0
                 gain = item[2] if len(item) > 2 else -8.0

@@ -211,3 +211,24 @@ def sfx_sparkle(seed=0):
 
 A.SFX.update({"footstep": sfx_footstep, "door": sfx_door, "gasp": sfx_gasp, "boing": sfx_boing, "buzz": sfx_buzz,
               "chime": sfx_chime, "thud": sfx_thud, "sting": sfx_sting, "pop_up": sfx_pop_up, "sparkle": sfx_sparkle})
+
+
+# Pro sound effects from Earshot when it is installed (falls back to the built-in synth sounds above).
+from . import earshot_sfx as _es  # noqa: E402
+EARSHOT_ACTIVE = _es.install(A)
+
+# Real CC0 recordings from Freesound (via Openverse) for what Earshot lacks, when the network allows it.
+from . import openverse_sfx as _ov  # noqa: E402
+OPENVERSE_SOURCES = {}
+OPENVERSE_ACTIVE = _ov.install(A, OPENVERSE_SOURCES)
+
+
+def sound_source(name, seed=0):
+    """Where a sound came from, for the episode's sound list."""
+    lic = OPENVERSE_SOURCES.get((name, int(seed) % 3))
+    if lic:
+        return lic
+    es = _es.source_for(name, seed) if EARSHOT_ACTIVE else None
+    if es:
+        return dict(source=es, license="earshot render (MIT tool, output free for any use)")
+    return dict(source="builtin synth", license="own")
