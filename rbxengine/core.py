@@ -103,7 +103,7 @@ def shadow_blob(center, radius=1.6, strength=0.45):
 
 
 def _tile(t):
-    if t.startswith(("c_", "face_", "shirt|", "pants|", "m_")):
+    if t.startswith(("c_", "face_", "shirt|", "pants|", "m_", "sign|")):
         return tx.ensure(t)
     return tx.ensure("c_" + t)
 

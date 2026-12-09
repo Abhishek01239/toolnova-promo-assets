@@ -19,7 +19,11 @@ shot = {
   "props": [{"name": "cake", "mark": "table" | [x, y, z], "yaw": 0, "scale": 1.0}],
   "cam": {"shot": "close|medium|wide|two|ots|low|high|top|pov", "on": "me", "other": "mom",
           "yaw": 15, "move": "static|push|pull|orbit|pan|crane|shake|whip", "fov": 50},
-  "fx": {"flash": "word", "shake": 0.0-1.0, "tint": [r, g, b], "sat": 1.0, "zoom_word": "word"},
+  "fx": {"flash": "word", "shake": 0.0-1.0, "tint": [r, g, b], "sat": 1.0, "zoom_word": "word",
+         "sparkle": "word" | {"at": "word", "who": "me", "color": [1, 0.9, 0.35]} | [...]},  # glow burst
+  actor extras: "ghost": true (translucent floating glowing spirit; give it skin "ghost" in CAST),
+                "aura": [r, g, b] (glowing motes around a character: powers, magic objects),
+  story "captions": "reference" (default: normal-case white words, centre-lower) | "big" (old capitals),
   "title": {"text": "DAY 1", "emoji": "😱", "word": "word", "dur": 1.4},
   "sfx": [["pop", "word"], ["whoosh", 0.0]],    # name + word cue or seconds after shot start
   "mood": "adventure|build|suspense|panic|freefall|silence|resolve|sad|funny|spooky|epic|wholesome",
@@ -99,8 +103,12 @@ class Director:
                      if re.sub(r"[^A-Za-z]", "", w["word"]).upper() in kws or w["word"].rstrip(".,").endswith(("!", "?"))
                      or (len(re.sub(r"[^A-Z]", "", w["word"])) >= 2 and w["word"].isupper())]
         self._labels = []
-        self.subs = ov.Subtitles(words, keywords=story.get("keywords"), max_words=1, max_chars=14,
-                                 y=1290, size=128, highlight=(255, 255, 255))
+        if story.get("captions", "reference") == "big":
+            self.subs = ov.Subtitles(words, keywords=story.get("keywords"), max_words=1, max_chars=14,
+                                     y=1290, size=128, highlight=(255, 255, 255))
+        else:                                             # reference style (default since 2026-12-09)
+            from .ui import RefSubtitles
+            self.subs = RefSubtitles(words, keywords=story.get("keywords"))
         self.r = renderer
 
     # ------------------------------------------------------------ timing
@@ -370,7 +378,7 @@ class Director:
             yaw += 14 * (ke - 0.5)
         lo, hi = st.cam_yaw
         yaw = float(np.clip(yaw, lo, hi))
-        dist = {"close": 6.4, "medium": 8.5, "wide": 19.0, "two": 9.0, "ots": 7.0, "low": 6.5,
+        dist = {"close": 6.4, "medium": 8.5, "wide": 19.0, "two": 9.0, "ots": 7.0, "low": 9.5,
                 "high": 10.0, "top": 0.01, "pov": 0.0}.get(kind, 8.5)
         if st.indoor:
             dist = min(dist, 15.0)
@@ -380,9 +388,9 @@ class Director:
             dist *= 0.82 + 0.4 * ke
         elif move == "whip":
             dist *= 0.7 + 0.3 * ease_out(seg(t, sh["t0"], sh["t0"] + 0.35))
-        target = on + np.array([0, HEAD_Y if kind in ("close", "low") else 3.4, 0], np.float32)
+        target = on + np.array([0, HEAD_Y if kind == "close" else (3.9 if kind == "low" else 3.4), 0], np.float32)
         eye_h = {"close": HEAD_Y + 0.15, "medium": 4.6, "wide": 8.0, "two": 4.8, "ots": 5.0,
-                 "low": 1.0, "high": 13.0, "top": 26.0, "pov": HEAD_Y}.get(kind, 4.6)
+                 "low": 2.3, "high": 13.0, "top": 26.0, "pov": HEAD_Y}.get(kind, 4.6)
         if kind == "two" and other is not None:
             mid = (on + other) / 2
             sep = float(np.linalg.norm(other - on))
@@ -458,13 +466,21 @@ class Director:
         raw = {n: self.actor_state(sh, st, n, a, t)[0] for n, a in actors.items()}
         pos0 = self.resolve(sh, st, actors, raw, t)
         cam = self.camera(sh, st, t, pos0)
-        verts, shadows, labels = [], [], []
+        verts, shadows, labels, glow = [], [], [], []
         for n, a in actors.items():
             pos, yaw, pose, expr, alpha = self.actor_state(sh, st, n, a, t, cam["eye"], pos0)
             pos = pos0[n]
             if alpha <= 0.01:
                 continue
-            verts.append(C.avatar(self.cast[n], pos, yaw, pose, expr, alpha=alpha))
+            if a.get("ghost"):
+                pos = pos + np.array([0, 0.9 + 0.25 * np.sin(t * 2.4 + len(n)), 0], np.float32)
+                alpha = alpha * 0.6
+                glow.append(self._aura(pos + np.array([0, 3.2, 0], np.float32), t, a.get("glow", (0.45, 1.0, 0.7)),
+                                       n=70, radius=2.2, seed=len(n)))
+            verts.append(C.avatar(self.cast[n], pos, yaw, pose, expr, alpha=alpha, flash=0.18 if a.get("ghost") else 0.0))
+            if a.get("aura"):
+                glow.append(self._aura(pos + np.array([0, 2.6, 0], np.float32), t, a["aura"], n=60, radius=2.0,
+                                       seed=len(n) + 3))
             hgt = self.cast[n].get("height", 1.0)
             labels.append((n, np.array([pos[0], pos[1] + 6.15 * hgt - 0.95 * pose.get("sit", 0.0), pos[2]], np.float32)))
             ground = float(a.get("ground", self.mark(st, a.get("mark", "center"))[1]))
@@ -507,6 +523,13 @@ class Director:
         if fx.get("flash") is not None:
             tf = self.when(sh, fx["flash"])
             post["white_flash"] = 0.85 * max(0.0, 1 - abs(t - tf) / 0.18) if t >= tf - 0.05 else 0.0
+        for sp in ([fx["sparkle"]] if isinstance(fx.get("sparkle"), (str, int, float, dict)) else fx.get("sparkle", [])):
+            spd = sp if isinstance(sp, dict) else {"at": sp}
+            ts = self.when(sh, spd.get("at", 0.0))
+            if ts <= t < ts + 1.6:
+                who = spd.get("who") or sh.get("cam", {}).get("on")
+                c = pos0.get(who, self.mark(st, "center")) + np.array([0, 3.0, 0], np.float32)
+                glow.append(self._burst(c, t - ts, spd.get("color", (1.0, 0.9, 0.35)), seed=int(ts * 10)))
         sky, light, fog = env["sky"], env["light"], env["fog"]
         parts = None
         weather = sh.get("weather")
@@ -516,7 +539,8 @@ class Director:
                 sky = dict(sky, zenith=(0.42, 0.46, 0.55), horizon=(0.62, 0.65, 0.7), clouds=0.0, sun_vis=0.0)
                 light = dict(light, sun_power=light.get("sun_power", 0.5) * 0.35)
                 fog = dict(fog, color=(0.6, 0.63, 0.68), start=25.0, end=150.0)
-        return dict(camera=cam, sky=sky, light=light, fog=fog, particles=parts,
+        glow_p = np.concatenate(glow).astype(np.float32) if glow else None
+        return dict(camera=cam, sky=sky, light=light, fog=fog, particles=parts, particles_add=glow_p,
                     static=[key], static_trans=[key + ":t"] if st.trans is not None else [],
                     dynamic=C.cat(verts), dynamic_trans=C.cat(shadows), post=post,
                     shadow_static=not st.indoor,
@@ -524,6 +548,31 @@ class Director:
                                                        "low": 0.5}.get(sh.get("cam", {}).get("shot", "medium"), 0.0)),
                     shadow_strength=fx.get("shadows", 0.45 if st.env["sky"].get("sun_vis", 1) < 0.5 else
                                          (0.55 if st.indoor else 0.8)))
+
+    def _aura(self, centre, t, color, n=60, radius=2.0, seed=0):
+        """Soft glowing motes orbiting a point (ghosts, powers, magic objects)."""
+        rg = np.random.default_rng(seed)
+        ph = rg.uniform(0, 2 * np.pi, n)
+        rad = rg.uniform(0.5, 1.0, n) * radius
+        h = rg.uniform(-1.6, 1.6, n)
+        sp = rg.uniform(0.6, 1.4, n)
+        ang = ph + t * sp
+        p = np.column_stack([centre[0] + np.cos(ang) * rad, centre[1] + h + np.sin(t * 1.7 + ph) * 0.3,
+                             centre[2] + np.sin(ang) * rad])
+        tw = 0.55 + 0.45 * np.sin(t * 5 + ph * 3)
+        c = np.tile(list(color) + [1.0], (n, 1)) * np.column_stack([np.ones((n, 3)), tw])
+        return np.column_stack([p, rg.uniform(0.08, 0.2, n), c])
+
+    def _burst(self, centre, age, color, n=140, seed=0):
+        """Exploding glow particles for big moments (fx.sparkle)."""
+        rg = np.random.default_rng(seed)
+        d = rg.normal(size=(n, 3)); d /= np.linalg.norm(d, axis=1, keepdims=True)
+        spd = rg.uniform(2.5, 7.0, n)
+        p = centre + d * spd[:, None] * (1 - np.exp(-age * 3.0))[None] / 1.0
+        p[:, 1] -= 1.2 * age * age
+        fade = max(0.0, 1 - age / 1.6)
+        c = np.tile(list(color) + [fade], (n, 1))
+        return np.column_stack([p, rg.uniform(0.1, 0.28, n) * (1 + 0.5 * fade), c])
 
     def _weather(self, kind, t, cam):
         rg = np.random.default_rng(9)

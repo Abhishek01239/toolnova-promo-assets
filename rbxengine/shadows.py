@@ -76,6 +76,33 @@ DEPTH_FS = """
 void main(){ }
 """
 SHADOW_PX = 2048
+ROUND_PART_VS = """
+#version 330
+uniform mat4 vp; uniform vec3 cam_right; uniform vec3 cam_up;
+in vec2 in_corner; in vec3 i_pos; in float i_size; in vec4 i_col;
+out vec4 col; out vec3 wpos; out vec2 cuv;
+void main(){
+    vec3 p = i_pos + (cam_right * in_corner.x + cam_up * in_corner.y) * i_size * 2.0;
+    wpos = p; col = i_col; cuv = in_corner * 2.0;
+    gl_Position = vp * vec4(p, 1.0);
+}
+"""
+ROUND_PART_FS = """
+#version 330
+uniform vec3 cam; uniform vec3 fog_col; uniform float fog_start; uniform float fog_end;
+in vec4 col; in vec3 wpos; in vec2 cuv; out vec4 frag;
+void main(){
+    float r = length(cuv);
+    if (r > 1.0) discard;
+    float core = smoothstep(0.55, 0.0, r);          // bright soft centre
+    float halo = pow(1.0 - r, 2.0) * 0.6;           // glow falloff
+    float a = clamp(core + halo, 0.0, 1.0);
+    float d = length(wpos - cam);
+    float f = clamp((d - fog_start) / max(fog_end - fog_start, 1.0), 0.0, 1.0);
+    vec3 c = mix(col.rgb, vec3(1.0), core * 0.6);
+    frag = vec4(mix(c, fog_col, f * 0.8), col.a * a * (1.0 - f * 0.5));
+}
+"""
 
 
 def ortho(half, near, far):
@@ -97,6 +124,7 @@ class ShadowRenderer(Renderer):
         self.tex.filter = (moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR)
         self.prog = ctx.program(vertex_shader=MAIN_VS, fragment_shader=MAIN_FS)
         self.depth_prog = ctx.program(vertex_shader=DEPTH_VS, fragment_shader=DEPTH_FS)
+        self.part = ctx.program(vertex_shader=ROUND_PART_VS, fragment_shader=ROUND_PART_FS)   # soft round glow
         self.shadow_tex = ctx.depth_texture((SHADOW_PX, SHADOW_PX))
         self.shadow_tex.filter = (moderngl.NEAREST, moderngl.NEAREST)
         self.shadow_tex.repeat_x = self.shadow_tex.repeat_y = False

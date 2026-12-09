@@ -45,3 +45,42 @@ def chat_bubble(layer, text, head_xy, scale=1.0, alpha=1.0, size=40):
     x = max(12, min(layer.width - im.width - 12, x))
     y = max(140, y)
     layer.alpha_composite(im, (x, y))
+
+
+# ------------------------------------------------------------------ reference-style captions
+import re as _re
+from mcengine import overlay as _ov
+from mcengine.anim import ease_out_back as _eob
+
+
+class RefSubtitles(_ov.Subtitles):
+    """Captions like the owner's reference: one word at a time, normal case as spoken, white with a dark
+    outline, medium size, sitting just below the centre of the frame. Keywords may be coloured."""
+
+    def __init__(self, words, keywords=None, y=1185, size=86):
+        super().__init__(words, keywords=keywords, max_words=1, max_chars=14, y=y, size=size,
+                         highlight=(255, 255, 255))
+
+    @staticmethod
+    def clean(w):
+        return _re.sub(r"[^\w'?!\-]", "", w)
+
+    def draw(self, layer, t):
+        words = self.words
+        for ci, ch in enumerate(self.chunks):
+            w = words[ch[0]]
+            t0 = w["start"] - 0.04
+            t1 = words[ch[-1]]["end"] + 0.2
+            if ci + 1 < len(self.chunks):
+                t1 = min(t1, words[self.chunks[ci + 1][0]]["start"] - 0.04)
+            if not (t0 <= t < t1):
+                continue
+            txt = self.clean(w["word"])
+            if not txt:
+                return
+            key = _re.sub(r"[^A-Z]", "", txt.upper())
+            col = self.kw.get(key, (255, 255, 255))
+            k = min(1.0, max(0.0, (t - t0) / 0.1))
+            size = self.size * (0.85 + 0.15 * _eob(k))
+            _ov.draw_text(layer, txt, (540, self.y), size, fill=col, scale=1.0, alpha=1.0)
+            return

@@ -121,6 +121,42 @@ def house(x, z, w=14, d=12, h=9, wall="m_brick", roof="m_roof", yaw=0.0, lit=Fal
     return cat(parts)
 
 
+BUNTING = ("red", "yellow", "blue", "green", "orange", "violet", "teal", "hot_pink")
+
+
+def bunting(p0, p1, sag=1.2, n=None, seed=0):
+    """A string of triangular party flags between two points (the town-square look)."""
+    p0, p1 = np.array(p0, np.float32), np.array(p1, np.float32)
+    L = float(np.linalg.norm(p1 - p0))
+    n = n or max(4, int(L / 1.4))
+    yaw = np.arctan2(p1[0] - p0[0], p1[2] - p0[2])
+    out = []
+    for i in range(n + 1):
+        f = i / n
+        q = p0 + (p1 - p0) * f
+        q[1] -= sag * 4 * f * (1 - f)
+        if i < n:
+            f2 = (i + 0.5) / n
+            q2 = p0 + (p1 - p0) * f2
+            q2[1] -= sag * 4 * f2 * (1 - f2)
+            out.append(box((0.06, 0.06, L / n), "dark_gray", matrix=translate(*((q + q2) / 2)) @ rot_y(yaw)))
+            m = translate(q2[0], q2[1] - 0.45, q2[2]) @ rot_y(yaw + np.pi / 2) @ rot_z_(np.pi / 4)
+            out.append(box((0.6, 0.6, 0.04), BUNTING[(i + seed) % len(BUNTING)], matrix=m))
+    return cat(out)
+
+
+def rot_z_(a):
+    from .core import rot_z
+    return rot_z(a)
+
+
+def shop_sign(x, y, z, text, bg="dark_green", yaw=0.0, w=5.0):
+    m = translate(x, y, z) @ rot_y(yaw)
+    return cat([box((w, w / 4, 0.25), f"sign|{text}|{bg}", matrix=m),
+                box((0.12, 0.12, 0.6), "dark_gray", matrix=m @ translate(-w * 0.35, w / 8 + 0.1, -0.3)),
+                box((0.12, 0.12, 0.6), "dark_gray", matrix=m @ translate(w * 0.35, w / 8 + 0.1, -0.3))])
+
+
 def lamp(x, z, night=False):
     return cat([part((x, 4, z), (0.5, 8, 0.5), "dark_gray"),
                 part((x, 8.3, z), (1.4, 0.8, 1.4), "yellow" if night else "light_gray", emissive=0.9 if night else 0.0)])
@@ -188,6 +224,7 @@ def classroom(time="day"):
             x, z = -9 + col * 6, -3 + row * 5
             v += [part((x, 2.0, z), (3.4, 0.3, 2.4), "wood"), part((x, 1.0, z), (0.4, 2.0, 0.4), "gray"),
                   part((x, 0.9, z + 1.9), (2, 0.3, 1.6), "blue")]
+    v.append(bunting((-14, 9.6, -12.4), (14, 9.6, -12.4), sag=0.8, n=18))
     return Set("classroom", cat(v), None, env_for(time, indoor=True), dict(
         center=(0, 0, 11), a=(-2.5, 0, 11), b=(2.5, 0, 11), teacher=(0, 0, -6.2), desk1=(-3, 0, 4.9),
         desk2=(3, 0, 4.9), board=(-5.5, 0, -11), aisle=(0, 0, 3), door=(9, 0, -10.5)), cam_yaw=(-70, 70), indoor=True)
@@ -225,6 +262,8 @@ def store(time="day"):
                 c = ("red", "yellow", "blue", "green", "orange", "pink")[(i + j) % 6]
                 v.append(part((x + 1.25, yy + 0.4, -10 + j * 2.3), (0.4, 0.8, 1.6), c))
     v += [part((11, 2.0, 4), (4, 4, 8), "dark_gray"), part((11, 4.2, 4), (4.2, 0.3, 8.2), "light_gray")]
+    v.append(bunting((-15, 9.6, -12.4), (15, 9.6, -12.4), sag=0.8, n=18))
+    v.append(shop_sign(11, 8.0, -12.2, "OPEN", "red", w=4.0))
     return Set("store", cat(v), None, env_for(time, indoor=True), dict(
         center=(0, 0, 6), a=(-3, 0, 7), b=(3, 0, 7), register=(7.8, 0, 4), aisle=(0.5, 0, -2)), cam_yaw=(-70, 70), indoor=True)
 
@@ -248,6 +287,13 @@ def street(time="day"):
         v.append(N.bush(x + 5, 26.0, 0.9, seed=i + 40))
         v.append(N.oak(x + 20, 27.5, 0.9, seed=i + 50))
         v.append(N.flowers(x + 14, 25.5, 7, 1.0, seed=i + 60))
+    signs = [("BAKERY", "maroon"), ("CAFE", "dark_green"), ("TOYS", "navy"), ("BOOKS", "dark_brown"), ("PIZZA", "red")]
+    for i, x in enumerate(range(-44, 45, 22)):
+        txt, bg = signs[i % len(signs)]
+        v.append(shop_sign(x, 7.6, -11.6, txt, bg))
+    for x in (-33, -11, 11, 33):
+        v.append(bunting((x - 9, 10.6, -10.5), (x + 9, 10.6, 15.0), sag=1.4, seed=x))
+    v.append(bunting((-30, 11.0, -10.5), (30, 11.0, -10.5), sag=0.8, n=34))
     v.append(car(14, -1.8, "red", np.pi / 2))
     v.append(car(-20, 2.0, "blue", -np.pi / 2))
     v.append(N.scatter((-70, -70, 70, -30), [], 28, seed=5, kinds=("oak", "pine", "birch", "bush"), min_gap=7))
@@ -271,6 +317,8 @@ def park(time="day"):
         ang = k / 10 * 2 * np.pi
         v.append(N.rock(16 + np.cos(ang) * 7.0, 4 + np.sin(ang) * 5.4, 0.45, seed=k))
     v += [lamp(-5, -6, time == "night"), lamp(6, 9, time == "night")]
+    v += [part((-9, 4, -8), (0.4, 8, 0.4), "white"), part((9, -0 + 4, -8), (0.4, 8, 0.4), "white"),
+          bunting((-9, 7.8, -8), (9, 7.8, -8), sag=1.0), bunting((-9, 7.8, -8), (-5, 7.8, -6), sag=0.4, seed=3)]
     v.append(N.scatter((-70, -70, 70, 70), [(-4, -12, 4, 12), (-60, -11, 60, -6), (9, -2, 23, 10), (-8, -8, 8, 14)],
                        70, seed=11, kinds=("oak", "pine", "birch", "bush", "rock", "flowers"),
                        weights=(3, 2, 2, 3, 1, 3), min_gap=5.5, autumn=autumn))
@@ -333,6 +381,8 @@ def snow_town(time="day"):
         v.append(N.pine(x + 9, -7, 1.0, seed=i, snow=True))
     v += [ball((6, 1.4, 0), 1.6, "snow"), ball((6, 3.6, 0), 1.1, "snow"), ball((6, 5.2, 0), 0.8, "snow"),
           part((6, 5.2, 0.85), (0.2, 0.2, 0.6), "orange")]
+    for x in (-27, -9, 9, 27):
+        v.append(bunting((x - 8, 8.0, -11.5), (x + 8, 8.0, -11.5), sag=1.0, seed=x))
     v.append(N.scatter((-70, -70, 70, 70), [(-45, -26, 45, 12)], 40, seed=31, kinds=("pine", "rock"),
                        weights=(6, 1), min_gap=7, snow=True))
     v.append(N.hills(160, 14, seed=7, snow=True))

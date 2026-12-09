@@ -36,7 +36,8 @@ PALETTE = {
     "leaf_orange": (232, 130, 45), "leaf_red": (200, 60, 45), "leaf_yellow": (240, 195, 60),
 }
 SKINS = {"yellow": (245, 205, 48), "light": (250, 214, 180), "tan": (222, 170, 120),
-         "brown": (160, 105, 70), "dark": (100, 65, 45), "pale": (235, 235, 230), "green": (120, 200, 110)}
+         "brown": (160, 105, 70), "dark": (100, 65, 45), "pale": (235, 235, 230), "green": (120, 200, 110),
+         "ghost": (150, 245, 205)}
 EXPRESSIONS = ("smile", "happy", "grin", "sad", "cry", "shocked", "scared", "angry", "smirk",
                "worried", "sleep", "neutral", "love", "evil", "dead", "laugh")
 
@@ -449,6 +450,19 @@ def _material(name):
     raise KeyError(name)
 
 
+def _sign(text, bg):
+    """Shop sign: bold text on a coloured board with a frame (64x64 tile stretched wide on the board)."""
+    from mcengine.overlay import font
+    W, H = TS * SS * 2, TS * SS // 2
+    im = Image.new("RGBA", (W, H), color(bg) + (255,))
+    d = ImageDraw.Draw(im)
+    d.rectangle([4, 4, W - 5, H - 5], outline=(250, 235, 190, 255), width=10)
+    f = font(int(H * 0.62))
+    d.text((W / 2, H / 2 + 2), text, font=f, anchor="mm", fill=(255, 245, 210, 255), stroke_width=4,
+           stroke_fill=(40, 30, 20, 255))
+    return np.array(im.resize((TS, TS), Image.LANCZOS))
+
+
 # ------------------------------------------------------------------ API
 def ensure(name):
     """Register a tile by name. Names:
@@ -473,12 +487,21 @@ def ensure(name):
         _add(name, _pants(col, shoe))
     elif name.startswith("m_"):
         _add(name, _material(name))
+    elif name.startswith("sign|"):
+        _, text, bg = name.split("|")
+        _add(name, _sign(text, bg))
     else:
         raise KeyError(name)
     return name
 
 
+SIGNS = [("BAKERY", "maroon"), ("CAFE", "dark_green"), ("TOYS", "navy"), ("BOOKS", "dark_brown"),
+         ("PIZZA", "red"), ("OPEN", "red")]
+
+
 def ensure_all_basics():
+    for text, bg in SIGNS:
+        ensure(f"sign|{text}|{bg}")
     for c in list(PALETTE) + list(SKINS):
         ensure("c_" + c)
     for m in ("m_wood_floor", "m_tiles", "m_brick", "m_road", "m_sidewalk", "m_window", "m_window_night",
