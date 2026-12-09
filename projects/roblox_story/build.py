@@ -112,7 +112,10 @@ def stills(d, r, times):
 
 def build_audio(d):
     mx = A.Mixer(d.duration)
-    mx.add_voice(0.0, A.load_audio(VOICE_WAV), target_db=-16.0)
+    voice = VOICE_WAV
+    if S.META.get("voice_polish", True):                    # studio voice chain (META voice_polish: false to skip)
+        voice = polish_voice(VOICE_WAV, os.path.join(WORK, "voice_polished.wav"))
+    mx.add_voice(0.0, A.load_audio(voice), target_db=-16.0)
     mx.add_music(SND.compose(d.music_sections(), d.duration, bpm=S.META.get("bpm", 104)),
                  gain_db=S.META.get("music_db", -15.0))
     # shot list -> sound list: every cue with its time, shot, sound source and licence, then a sync check
@@ -141,9 +144,28 @@ def build_audio(d):
     print("audio done", mix.shape)
 
 
+# Studio voice chain (the "Ardour" pass, done with ffmpeg so it runs headless):
+# rumble cut, mud cut, presence + air, de-ess, even out loud/quiet words, a touch of room.
+VOICE_CHAIN = ("highpass=f=85,"
+               "equalizer=f=250:t=q:w=1.1:g=-2.5,"
+               "equalizer=f=3200:t=q:w=1.3:g=3,"
+               "treble=g=2.5:f=9000,"
+               "deesser=i=0.35:m=0.5:f=0.5,"
+               "acompressor=threshold=-21dB:ratio=3.2:attack=6:release=90:makeup=3:knee=4,"
+               "aecho=0.9:0.45:28|52:0.10|0.05")
+# Gentle glue on the full mix before loudness normalising (voice, music and SFX sit together).
+MASTER_CHAIN = "acompressor=threshold=-16dB:ratio=1.8:attack=25:release=250:makeup=1:knee=6"
+
+
+def polish_voice(src, dst):
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", src, "-af", VOICE_CHAIN, dst], check=True)
+    return dst
+
+
 def loudnorm(src, dst):
     """Two-pass EBU R128 to -14 LUFS, true peak -1.5 dBFS (YouTube target)."""
-    f = "loudnorm=I=-14:TP=-2.0:LRA=11"
+    glue = (MASTER_CHAIN + ",") if S.META.get("voice_polish", True) else ""
+    f = glue + "loudnorm=I=-14:TP=-2.0:LRA=11"
     r = subprocess.run(["ffmpeg", "-v", "info", "-i", src, "-af", f + ":print_format=json", "-f", "null", "-"],
                        capture_output=True, text=True).stderr
     m = json.loads(r[r.rindex("{"):r.rindex("}") + 1])
