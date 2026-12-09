@@ -149,7 +149,7 @@ def build_video(d, r):
 
 
 def run_qc(d):
-    rep = qc.report(final_path(), W, H, 20, 60)
+    rep = qc.report(final_path(), W, H, S.META.get("min_dur", 55), S.META.get("max_dur", 125))
     times = [x for x in np.arange(0.4, d.duration, max(1.5, d.duration / 24))]
     qc.contact_sheet(final_path(), os.path.join(WORK, "qc_sheet.png"), times, thumb_w=200)
     json.dump(rep, open(os.path.join(WORK, "qc_report.json"), "w"), indent=1)
