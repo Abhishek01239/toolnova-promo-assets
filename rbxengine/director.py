@@ -60,18 +60,11 @@ class Director:
         self.lines = story["lines"]
         self.cast = {k: C.ensure_look(v) for k, v in story["cast"].items()}
         # background walkers (a small reusable pool of original extras)
+        from .heroes import EXTRAS
         rg = np.random.default_rng(42)
-        skins = ["light", "tan", "brown", "dark", "yellow", "pale"]
-        shirts = ["plain", "stripes", "jacket", "hoodie", "star", "overalls", "tank"]
-        cols = ["red", "blue", "green", "orange", "teal", "pink", "yellow", "navy", "violet", "maroon"]
-        hairs = ["short", "messy", "long", "bob", "cap", "ponytail", "bun", "spiky"]
-        hcols = ["black", "dark_brown", "brown", "yellow", "orange", "dark_gray"]
         self.extras = []
-        for i in range(story.get("extras_pool", 5)):
-            look = dict(skin=skins[i % len(skins)], shirt=(shirts[int(rg.integers(0, 7))], cols[int(rg.integers(0, 10))], "white"),
-                        pants=(("navy", "black", "dark_gray", "blue", "brown")[int(rg.integers(0, 5))], "white"),
-                        hair=(hairs[int(rg.integers(0, 8))], hcols[int(rg.integers(0, 6))]),
-                        height=float(rg.uniform(0.82, 1.05)))
+        for i in range(story.get("extras_pool", 6)):
+            look = dict(EXTRAS[i % len(EXTRAS)], height=float(rg.uniform(0.86, 1.05)))
             self.extras.append(C.ensure_look(look))
         last = max(w["end"] for w in words)
         self.duration = round(last + 0.9, 2)
