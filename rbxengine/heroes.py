@@ -1,7 +1,8 @@
 """Ready-made attractive hero looks for the main character.
 
 Use in CAST:  "me": {"preset": "hero_3", "name": "Jake"};  supporting cast: "craig": {"preset": "rival_1", "name": "Craig"}
-(CAST_LOOKS: rival_1-3, rival_girl, friend_1-4, mom_1-2, dad_1-2, teacher, coach, grandpa, grandma, shopkeeper)   (any look key given next to it overrides the preset)
+(CAST_LOOKS: rival_1-3, rival_girl, friend_1-4, mom_1-2, dad_1-2, teacher, coach, grandpa, grandma, shopkeeper)
+Unique looks: "auto:<seed>" (hero boy), "auto_girl:<seed>", "auto_cast:<seed>", "auto_cast_girl:<seed>" -> auto_look().   (any look key given next to it overrides the preset)
 Every preset: bright, coordinated colours, big modern hair, a graphic or layered top, contrasting pants,
 clean white or coloured sneakers and one stylish accessory (or none), so the hero stands out from extras.
 """
@@ -87,7 +88,41 @@ EXTRAS = [
 ]
 
 
+# ---- Unique character generator: a brand-new stylish look every Short --------------------------------------
+# "preset": "auto:<seed>" (hero, bright and best-dressed) or "auto_cast:<seed>" (supporting cast, a step calmer).
+# Same seed -> same look, so a character stays identical through the whole Short.
+_HERO_TOPS = ["hoodie_star", "varsity", "denim", "flame", "lightning", "hoodie", "star", "jacket"]
+_CAST_TOPS = ["hoodie", "jacket", "denim", "stripes", "varsity", "star"]
+_BOY_HAIR = ["swoop", "fluffy", "spiky", "messy", "short", "cap"]
+_GIRL_HAIR = ["wavy_long", "ponytail", "bun", "bob", "long", "pigtails"]
+_BRIGHT = ["royal_blue", "red", "hot_pink", "lime", "orange", "purple", "teal", "yellow", "cyan", "coral", "violet", "green"]
+_CALM = ["navy", "maroon", "dark_green", "teal", "mint", "lavender", "sky", "peach", "beige", "dark_gray", "coral", "sky"]
+_ACCENT = ["white", "yellow", "gold", "black", "red", "cyan", "orange", "hot_pink"]
+_HAIR_COL = ["black", "dark_brown", "brown", "blonde", "ginger", "dark_brown", "black"]
+_SKIN = ["light", "tan", "brown", "dark", "yellow"]
+_PANTS = ["black", "navy", "dark_gray", "white", "beige", "black"]
+_SHOES = ["white", "red", "black", "lime", "orange", "cyan"]
+
+
+def auto_look(seed, girl=False, hero=True):
+    import random
+    rg = random.Random(f"{seed}|{girl}|{hero}")
+    tops = _HERO_TOPS if hero else _CAST_TOPS
+    main = rg.choice(_BRIGHT if hero else _CALM)
+    acc = rg.choice([c for c in _ACCENT if c != main])
+    look = dict(skin=rg.choice(_SKIN), shirt=(rg.choice(tops), main, acc),
+                pants=(rg.choice([p for p in _PANTS if p != main]), rg.choice(_SHOES)),
+                hair=(rg.choice(_GIRL_HAIR if girl else _BOY_HAIR), rg.choice(_HAIR_COL)))
+    r = rg.random()
+    look["accessory"] = (("headphones", rg.choice(_ACCENT)) if r < 0.25 else ("glasses", "black") if r < 0.4
+                         else ("bow", main) if (girl and r < 0.6) else None)
+    return look
+
+
 def hero_look(name):
+    if isinstance(name, str) and name.split(":")[0] in ("auto", "auto_girl", "auto_cast", "auto_cast_girl"):
+        kind, _, seed = name.partition(":")
+        return auto_look(seed or "0", girl=kind.endswith("girl"), hero=not kind.startswith("auto_cast"))
     table = HEROES if name in HEROES else CAST_LOOKS
     if name not in table:
         raise KeyError(f"unknown preset {name!r}; choose one of {sorted(HEROES) + sorted(CAST_LOOKS)}")
