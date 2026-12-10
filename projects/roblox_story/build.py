@@ -115,14 +115,36 @@ def stills(d, r, times):
     print("saved", os.path.join(WORK, "stills.png"))
 
 
+def music_bed(d):
+    """Background music: an outside track (MUSIC_FILE env or META["music_file"], looped/trimmed to the video,
+    starting at META["music_start"] seconds, with fades) or, if none, the engine's own composed moods."""
+    path = os.environ.get("MUSIC_FILE") or S.META.get("music_file")
+    if path:
+        path = path if os.path.isabs(path) else os.path.join(HERE, path)
+    if path and os.path.exists(path):
+        x = A.load_audio(path)
+        x = x[int(float(S.META.get("music_start", 0.0)) * A.SR):]
+        n = int(d.duration * A.SR)
+        if len(x) < n:
+            x = np.concatenate([x] * (n // max(1, len(x)) + 1))
+        x = x[:n].copy()
+        fi, fo = int(0.05 * A.SR), int(min(1.5, d.duration / 4) * A.SR)
+        x[:fi] *= np.linspace(0, 1, fi)[:, None]
+        x[-fo:] *= np.linspace(1, 0, fo)[:, None]
+        print(f"music: outside track {os.path.basename(path)} (from {S.META.get('music_start', 0.0)} s)")
+        return x
+    if path:
+        print(f"music: {path} not found, using engine moods")
+    return SND.compose(d.music_sections(), d.duration, bpm=S.META.get("bpm", 104))
+
+
 def build_audio(d):
     mx = A.Mixer(d.duration)
     voice = VOICE_WAV
     if S.META.get("voice_polish", True):                    # studio voice chain (META voice_polish: false to skip)
         voice = polish_voice(VOICE_WAV, os.path.join(WORK, "voice_polished.wav"))
     mx.add_voice(0.0, A.load_audio(voice), target_db=-16.0)
-    mx.add_music(SND.compose(d.music_sections(), d.duration, bpm=S.META.get("bpm", 104)),
-                 gain_db=S.META.get("music_db", -15.0))
+    mx.add_music(music_bed(d), gain_db=S.META.get("music_db", -15.0))
     # shot list -> sound list: every cue with its time, shot, sound source and licence, then a sync check
     sound_list, sync = [], []
     cuts = [sh["t0"] for sh in d.shots[1:]]
