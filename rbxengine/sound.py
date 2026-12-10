@@ -11,7 +11,7 @@ from mcengine import audio as A
 from mcengine.audio import SR, Score, hz, inst_bass, inst_pad, inst_pluck, inst_bell, inst_stab, reverb, stereo
 from mcengine.audio import drum_kick, drum_snare, drum_hat, drum_tom, lowpass, highpass, bandpass
 
-NEW_MOODS = ("sad", "funny", "spooky", "epic", "wholesome")
+NEW_MOODS = ("sad", "funny", "spooky", "epic", "wholesome", "groove")
 CH = {"C": [60, 64, 67], "G": [55, 59, 62], "Am": [57, 60, 64], "F": [53, 57, 60], "Em": [52, 55, 59],
       "Dm": [50, 53, 57], "E": [52, 56, 59], "D": [50, 54, 57], "Bb": [58, 62, 65], "Cm": [60, 63, 67],
       "Ab": [56, 60, 63], "Fm": [53, 56, 60], "G7": [55, 59, 65]}
@@ -109,6 +109,33 @@ def _section(name, t0, t1, total, bpm):
             if b % 2 == 0:
                 sc.add(tb, drum_kick(b, 0.6), 0.4)
             sc.add(tb + beat / 2, drum_hat(b), 0.35)
+    elif name == "groove":
+        # original dark trap/phonk loop: ~96 bpm feel, Bb minor, 808 sub, rolling hats, sparse bell hook
+        beat = 60.0 / 96
+        nb = int(np.ceil((t1 - t0) / beat))
+        prog = [46, 42, 44, 41]                      # Bb, Gb, Ab, F roots
+        hook = [70, 73, 77, 75, 73, 70, 68, 70]      # Bb minor pentatonic-ish
+        for b in range(nb):
+            tb = t0 + b * beat
+            bar, pos = b // 4, b % 4
+            root = prog[(bar // 2) % 4]
+            build = min(1.0, 0.55 + 0.45 * (tb - t0) / max(1.0, (t1 - t0) * 0.4))
+            if pos in (0, 2) or (pos == 3 and bar % 2):
+                sc.add(tb + (beat * 0.5 if pos == 3 else 0), drum_kick(b, 1.3), 1.0 * build)
+            if pos == 0:
+                tt = _t(beat * 2.2)
+                sub = np.sin(2 * np.pi * hz(root - 12) * tt + 0.8 * np.sin(2 * np.pi * hz(root - 12) * tt)) * np.exp(-tt * 0.9)
+                sc.add(tb, np.tanh(sub * 1.6) * 0.6, 0.9 * build)
+            if pos == 2:
+                sc.add(tb, drum_snare(b), 0.75 * build)
+            for k in range(2 if bar % 4 != 3 or pos < 2 else 4):
+                sub_n = 2 if bar % 4 != 3 or pos < 2 else 4
+                sc.add(tb + k * beat / sub_n, drum_hat(b * 4 + k), 0.45, pan=0.15 * (-1) ** k)
+            if bar % 2 == 0 or pos % 2 == 0:
+                sc.add(tb, inst_bell(hz(hook[(b) % len(hook)]), beat * 0.9), 0.32 * build, pan=0.25 * np.sin(b * 0.7))
+            if pos == 0 and bar % 2 == 0:
+                for n in (root + 24, root + 27, root + 31):
+                    sc.add(tb, inst_pad(hz(n), beat * 8.2), 0.18)
     a, b_ = int(t0 * SR), int(t1 * SR)
     mask = np.zeros(len(sc.buf))
     mask[a:b_] = 1
