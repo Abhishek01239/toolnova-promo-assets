@@ -32,6 +32,11 @@ MAP = {
     "swell":    (["reverse_swell/short", "reverse_swell/breath"], None, None),
     "magic":    (["mallet/up4", "mallet/flourish", "logo_sting/soft_bloom"], None, None),
     "glitch":   (["pro_glitch/0", "glitch/mid"], None, None),
+    "footstep": (["fit/land.light/finger_wood", "knock/wood", "fit/land.light/finger_phone", "knock/plastic"], None, None),
+    "heartbeat": (["cut_hit/kick"], None, None),
+    "gasp":     (["reverse_swell/breath", "reverse_swell/short"], None, None),
+    "boing":    (["pluck/kalimba_soft"], None, None),
+    "buzz":     (["pro_glitch/0"], None, None),
 }
 TAKES = 3          # distinct takes per id (seed % TAKES) so repeated cues vary but caching stays cheap
 

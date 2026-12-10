@@ -4,7 +4,7 @@ Openverse indexes millions of openly licensed audio files from several sources; 
 effects, and only CC0 needs no credit, so every query is source=freesound&license=cc0. Files are cached with their
 licence record (creator, landing page) next to them, and every use is written to the episode's sound list.
 
-Used only for sounds the Earshot bank does not cover (footsteps, gasps, crowds, laughs, doors ...). If Openverse is
+Used only for sounds the Earshot bank does not cover (crowds, laughs, applause, bells). If Openverse is
 unreachable (blocked network, API down) everything falls back to the built-in sounds, so a run never fails on it.
 Turn off with RBX_NO_OPENVERSE=1.
 """
@@ -23,12 +23,8 @@ UA = {"User-Agent": "rbxengine/1.0 (Galaxy Of Games AR story shorts)"}
 
 # engine name -> search query (short one-shot sounds)
 QUERIES = {
-    "footstep": "footstep sneaker single",
-    "gasp": "gasp surprised",
-    "door": "door open close",
     "crowd": "crowd cheer kids",
     "laugh": "kids laughing",
-    "boing": "boing cartoon",
     "applause": "applause small",
     "bell": "school bell",
 }

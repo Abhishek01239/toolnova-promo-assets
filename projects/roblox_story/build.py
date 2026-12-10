@@ -142,6 +142,10 @@ def build_audio(d):
               open(os.path.join(WORK, "sound_list.json"), "w"), indent=1)
     print(f"sound list: {len(sound_list)} cues, earshot={SND.EARSHOT_ACTIVE}, openverse={SND.OPENVERSE_ACTIVE}, "
           f"cut sync {'OK' if not bad else 'OFF'} (worst {max([abs(s_['off_ms']) for s_ in sync] or [0])} ms)")
+    if not SND.EARSHOT_ACTIVE and not os.environ.get("RBX_ALLOW_NO_EARSHOT"):
+        raise SystemExit("Earshot is not active: install it (bash scripts/setup.sh or "
+                         "pip install 'earshot @ git+https://github.com/Leonxlnx/earshot') and rerun. Owner rule: "
+                         "every Short uses the Earshot sound bank.")
     mix = mx.render(duck_db=-9.0)
     A.write_wav(os.path.join(WORK, "mix_raw.wav"), mix)
     loudnorm(os.path.join(WORK, "mix_raw.wav"), os.path.join(WORK, "mix.wav"))
@@ -200,7 +204,8 @@ def run_qc(d):
         rep["sfx_cues"] = len(snd["cues"])
         rep["sfx_sync_ok"] = snd["sync_ok"]
         rep["sfx_worst_off_ms"] = snd["worst_off_ms"]
-        rep["pass"] = rep["pass"] and snd["sync_ok"]
+        rep["sfx_earshot"] = snd.get("earshot", False)
+        rep["pass"] = rep["pass"] and snd["sync_ok"] and rep["sfx_earshot"]
     try:                                                    # Earshot's model-free loudness/spectrum readout
         rep["earshot_measure"] = subprocess.run(["earshot", "measure", final_path()], capture_output=True,
                                                 text=True, timeout=120).stdout.strip()
