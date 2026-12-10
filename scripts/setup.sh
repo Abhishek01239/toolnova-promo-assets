@@ -13,3 +13,6 @@ bash scripts/get_models.sh
 python3 -m pip install -q "earshot @ git+https://github.com/Leonxlnx/earshot" 2>/dev/null \
   || python3 -m pip install -q --break-system-packages "earshot @ git+https://github.com/Leonxlnx/earshot" \
   || echo "earshot not installed: built-in sound effects will be used"
+# Word timings for outside narration (ElevenLabs "Liam"): faster-whisper base.en (model from huggingface.co)
+python3 -m pip install -q faster-whisper 2>/dev/null || python3 -m pip install -q --break-system-packages faster-whisper \
+  || echo "faster-whisper not installed: outside narration will use estimated word timings"

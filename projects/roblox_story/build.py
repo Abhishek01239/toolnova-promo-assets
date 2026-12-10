@@ -44,8 +44,13 @@ WORDS = os.path.join(ASSETS, "words.json")
 
 
 def make_voice():
-    from mcengine.tts_natural import synthesize
-    audio, sr, words = synthesize(S.LINES, voice=S.META.get("voice", "rbx_storyteller"))
+    ext = os.environ.get("VOICE_FILE") or S.META.get("voice_file")
+    if ext:                                   # narration made outside the engine (ElevenLabs "Liam"): align words
+        from mcengine.align import align
+        audio, sr, words = align(ext if os.path.isabs(ext) else os.path.join(HERE, ext), S.LINES)
+    else:
+        from mcengine.tts_natural import synthesize
+        audio, sr, words = synthesize(S.LINES, voice=S.META.get("voice", "rbx_storyteller"))
     import soundfile as sf
     sf.write(VOICE_WAV, audio, sr)
     json.dump({"words": words, "voice": S.META.get("voice")}, open(WORDS, "w"), indent=1)
