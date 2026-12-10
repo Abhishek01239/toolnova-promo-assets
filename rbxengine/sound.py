@@ -236,7 +236,33 @@ def sfx_sparkle(seed=0):
     return reverb(stereo(x, width=0.7), 1.4, 0.4)
 
 
-A.SFX.update({"footstep": sfx_footstep, "door": sfx_door, "gasp": sfx_gasp, "boing": sfx_boing, "buzz": sfx_buzz,
+def _puss(dur_s=0.16, seed=0, vel=1.0):
+    """One whispered 'puss': lip pop + breathy 'uh' (noise through two formants) + 'ss' hiss."""
+    rg = np.random.default_rng(seed)
+    t = _t(dur_s)
+    n = rg.normal(size=len(t))
+    pop = lowpass(n, 2500) * np.exp(-t * 400) * 1.2
+    vt = np.clip(t - 0.006, 0, None)
+    uh = (bandpass(n, 520, 760) * 1.4 + bandpass(n, 1050, 1400)) * np.exp(-((vt - 0.03) / 0.022) ** 2) * (t > 0.006)
+    st = np.clip(t - 0.045, 0, None)
+    ss = bandpass(rg.normal(size=len(t)), 4500, 10000) * (1 - np.exp(-st * 120)) * np.exp(-st * (9 if dur_s > 0.2 else 22)) * (t > 0.045)
+    return (pop + uh * 0.9 + ss * 1.3) * vel
+
+
+def sfx_puss(seed=0, n=6, bpm=96):
+    """Original rhythmic whispered 'puss puss puss… PUSS!' vocal-chop effect (synthesised; ~1.2 s)."""
+    step = 60.0 / bpm / 4
+    out = np.zeros(int((step * n + 0.5) * SR))
+    for i in range(n):
+        last = i == n - 1
+        x = _puss(0.32 if last else 0.15, seed * 10 + i, 0.55 + 0.45 * i / max(1, n - 1) + (0.25 if last else 0))
+        a = int(i * step * SR)
+        out[a:a + len(x)] += x[: len(out) - a]
+    out = highpass(out, 180)
+    return reverb(stereo(out / (np.abs(out).max() + 1e-9) * 0.9, width=0.4), 0.6, 0.18)
+
+
+A.SFX.update({"puss": sfx_puss, "psst": sfx_puss, "footstep": sfx_footstep, "door": sfx_door, "gasp": sfx_gasp, "boing": sfx_boing, "buzz": sfx_buzz,
               "chime": sfx_chime, "thud": sfx_thud, "sting": sfx_sting, "pop_up": sfx_pop_up, "sparkle": sfx_sparkle})
 
 
