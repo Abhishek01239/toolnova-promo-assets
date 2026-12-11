@@ -47,7 +47,15 @@ def make_voice():
     ext = os.environ.get("VOICE_FILE") or S.META.get("voice_file")
     if ext:                                   # narration made outside the engine (ElevenLabs "Liam"): align words
         from mcengine.align import align
-        audio, sr, words = align(ext if os.path.isabs(ext) else os.path.join(HERE, ext), S.LINES)
+        src = ext if os.path.isabs(ext) else os.path.join(HERE, ext)
+        sp = float(os.environ.get("VOICE_SPEEDUP") or S.META.get("voice_speedup", 1.0))
+        if sp > 1.001:                        # tape-style speed-up: faster AND higher, like sped-up storytime voiceovers
+            fast = os.path.join(ASSETS, "voice_fast.wav")
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", src, "-af",
+                            f"aresample=44100,asetrate={int(44100 * sp)},aresample=44100", "-ac", "1", fast], check=True)
+            print(f"voice: sped up x{sp:g} (tempo and pitch)")
+            src = fast
+        audio, sr, words = align(src, S.LINES)
     else:
         from mcengine.tts_natural import synthesize
         audio, sr, words = synthesize(S.LINES, voice=S.META.get("voice", "rbx_storyteller"))
