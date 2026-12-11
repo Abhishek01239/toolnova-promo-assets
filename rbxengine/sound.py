@@ -260,7 +260,18 @@ def sfx_huss(seed=0, n=6, bpm=96):
     out = highpass(out, 180)
     return reverb(stereo(out / (np.abs(out).max() + 1e-9) * 0.9, width=0.4), 0.6, 0.18)
 
-A.SFX.update({"huss": sfx_huss, "footstep": sfx_footstep, "door": sfx_door, "gasp": sfx_gasp, "boing": sfx_boing, "buzz": sfx_buzz,
+def sfx_huss_valf(seed=0, **kw):
+    """'huss huss huss… HUSS!' whispered by the channel's ElevenLabs VALF voice (sped up 1.15x like the narration).
+    Falls back to the synthesised version if the file is missing."""
+    import os
+    path = os.path.join(os.path.dirname(__file__), "assets", "huss_valf.wav")
+    if not os.path.exists(path):
+        return sfx_huss(seed)
+    x = A.load_audio(path)
+    return x / (np.abs(x).max() + 1e-9) * 0.9
+
+
+A.SFX.update({"huss": sfx_huss_valf, "huss_synth": sfx_huss, "footstep": sfx_footstep, "door": sfx_door, "gasp": sfx_gasp, "boing": sfx_boing, "buzz": sfx_buzz,
               "chime": sfx_chime, "thud": sfx_thud, "sting": sfx_sting, "pop_up": sfx_pop_up, "sparkle": sfx_sparkle})
 
 
