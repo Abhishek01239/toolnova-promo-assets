@@ -17,13 +17,15 @@ shot = {
                     "hold": "phone", "talk": true, "hidden_until": "word", "alpha": 1.0,
                     "tag": "Mia", "tag_at": [["word", "Mia 2,000"]]}},   # name tag text (default: cast name)
   "props": [{"name": "cake", "mark": "table" | [x, y, z], "yaw": 0, "scale": 1.0}],
-  "cam": {"shot": "close|medium|wide|two|ots|low|high|top|pov", "on": "me", "other": "mom",
-          "yaw": 15, "move": "static|push|pull|orbit|pan|crane|shake|whip", "fov": 50},
+  "cam": {"shot": "player|close|medium|wide|two|ots|low|high|top|pov",   # player: wide-lens player camera above head height "on": "me", "other": "mom",
+          "yaw": 15, "move": "static|push|pull|orbit|pan|crane|shake|whip|glide", "fov": 50},
   "fx": {"flash": "word", "shake": 0.0-1.0, "tint": [r, g, b], "sat": 1.0, "zoom_word": "word",
          "sparkle": "word" | {"at": "word", "who": "me", "color": [1, 0.9, 0.35]} | [...]},  # glow burst
   actor extras: "ghost": true (translucent floating glowing spirit; give it skin "ghost" in CAST),
-                "aura": [r, g, b] (glowing motes around a character: powers, magic objects),
-  story "captions": "reference" (default: normal-case white words, centre-lower) | "big" (old capitals),
+                "aura": [r, g, b] (glowing motes around a character: powers, magic objects; the character shines too),
+                "aura_at": "word" / "aura_until": "word" (switch the aura on/off at a word or seconds), "aura_lit": false (motes only),
+  story "captions": "reference" (default: normal-case white words, centre-lower) | "big" (old capitals)
+                    | "town" (1-3 bold words in the lower third, keywords in their colour, e.g. yellow),
   "title": {"text": "DAY 1", "emoji": "😱", "word": "word", "dur": 1.4},
   "sfx": [["pop", "word"], ["whoosh", 0.0]],    # name + word cue or seconds after shot start
   "mood": "adventure|build|suspense|panic|freefall|silence|resolve|sad|funny|spooky|epic|wholesome",
@@ -96,7 +98,10 @@ class Director:
                      if re.sub(r"[^A-Za-z]", "", w["word"]).upper() in kws or w["word"].rstrip(".,").endswith(("!", "?"))
                      or (len(re.sub(r"[^A-Z]", "", w["word"])) >= 2 and w["word"].isupper())]
         self._labels = []
-        if story.get("captions", "reference") == "big":
+        if story.get("captions", "reference") == "town":     # measured hit style: 1-3 bold words, lower third,
+            self.subs = ov.Subtitles(words, keywords=story.get("keywords"), max_words=3, max_chars=18,  # keywords yellow
+                                     y=1470, size=78, highlight=(255, 255, 255))
+        elif story.get("captions", "reference") == "big":
             self.subs = ov.Subtitles(words, keywords=story.get("keywords"), max_words=1, max_chars=14,
                                      y=1290, size=128, highlight=(255, 255, 255))
         else:                                             # reference style (default since 2026-12-09)
@@ -369,9 +374,11 @@ class Director:
             yaw += -22 + 44 * ke
         elif move == "pan":
             yaw += 14 * (ke - 0.5)
+        elif move == "glide":                   # slow drone-like drift through the place (player-camera feel)
+            yaw += 12 * (ke - 0.5)
         lo, hi = st.cam_yaw
         yaw = float(np.clip(yaw, lo, hi))
-        dist = {"close": 6.4, "medium": 8.5, "wide": 19.0, "two": 9.0, "ots": 7.0, "low": 9.5,
+        dist = {"player": 12.5, "close": 6.4, "medium": 8.5, "wide": 19.0, "two": 9.0, "ots": 7.0, "low": 9.5,
                 "high": 10.0, "top": 0.01, "pov": 0.0}.get(kind, 8.5)
         if st.indoor:
             dist = min(dist, 15.0)
@@ -381,8 +388,11 @@ class Director:
             dist *= 0.82 + 0.4 * ke
         elif move == "whip":
             dist *= 0.7 + 0.3 * ease_out(seg(t, sh["t0"], sh["t0"] + 0.35))
-        target = on + np.array([0, HEAD_Y if kind == "close" else (3.9 if kind == "low" else 3.4), 0], np.float32)
-        eye_h = {"close": HEAD_Y + 0.15, "medium": 4.6, "wide": 8.0, "two": 4.8, "ots": 5.0,
+        elif move == "glide":
+            dist *= 1.06 - 0.12 * ke
+        target = on + np.array([0, HEAD_Y if kind == "close" else (3.9 if kind == "low" else
+                                    (2.9 if kind == "player" else 3.4)), 0], np.float32)
+        eye_h = {"player": 10.0, "close": HEAD_Y + 0.15, "medium": 4.6, "wide": 8.0, "two": 4.8, "ots": 5.0,
                  "low": 2.3, "high": 13.0, "top": 26.0, "pov": HEAD_Y}.get(kind, 4.6)
         if kind == "two" and other is not None:
             mid = (on + other) / 2
@@ -410,7 +420,7 @@ class Director:
             eye = target + np.array([0.01, 24.0, 0.6], np.float32)
         if kind == "high":
             eye = target + np.array([np.sin(a) * dist, 11.0, np.cos(a) * dist], np.float32)
-        fov = c.get("fov", {"close": 44, "low": 55, "wide": 50, "top": 45}.get(kind, 48))
+        fov = c.get("fov", {"player": 62, "close": 44, "low": 55, "wide": 50, "top": 45}.get(kind, 48))
         return self._finish(c, eye, target, t, sh, fov=fov)
 
     def _unblock(self, st, eye, target):
@@ -470,8 +480,17 @@ class Director:
                 alpha = alpha * 0.6
                 glow.append(self._aura(pos + np.array([0, 3.2, 0], np.float32), t, a.get("glow", (0.45, 1.0, 0.7)),
                                        n=70, radius=2.2, seed=len(n)))
-            verts.append(C.avatar(self.cast[n], pos, yaw, pose, expr, alpha=alpha, flash=0.18 if a.get("ghost") else 0.0))
-            if a.get("aura"):
+            aura_on = bool(a.get("aura"))
+            if aura_on and (a.get("aura_at") is not None or a.get("aura_until") is not None):
+                on_t = self.when(sh, a["aura_at"]) if a.get("aura_at") is not None else sh["t0"]
+                off_t = self.when(sh, a["aura_until"]) if a.get("aura_until") is not None else sh["t1"] + 1
+                aura_on = on_t <= t < off_t
+            lit = 0.0
+            if aura_on and a.get("aura_lit", True):          # the character itself shines while its aura is on
+                lit = 0.22 + 0.06 * np.sin(t * 9.0)
+            verts.append(C.avatar(self.cast[n], pos, yaw, pose, expr, alpha=alpha,
+                                  flash=0.18 if a.get("ghost") else lit))
+            if aura_on:
                 glow.append(self._aura(pos + np.array([0, 2.6, 0], np.float32), t, a["aura"], n=60, radius=2.0,
                                        seed=len(n) + 3))
             hgt = self.cast[n].get("height", 1.0)

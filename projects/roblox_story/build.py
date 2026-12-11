@@ -49,11 +49,16 @@ def make_voice():
         from mcengine.align import align
         src = ext if os.path.isabs(ext) else os.path.join(HERE, ext)
         sp = float(os.environ.get("VOICE_SPEEDUP") or S.META.get("voice_speedup", 1.0))
-        if sp > 1.001:                        # tape-style speed-up: faster AND higher, like sped-up storytime voiceovers
+        tp = float(os.environ.get("VOICE_TEMPO") or S.META.get("voice_tempo", 1.0))
+        if sp > 1.001 or tp > 1.001:          # sp: tape-style (faster AND higher); tp: extra tempo, pitch kept
             fast = os.path.join(ASSETS, "voice_fast.wav")
-            subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", src, "-af",
-                            f"aresample=44100,asetrate={int(44100 * sp)},aresample=44100", "-ac", "1", fast], check=True)
-            print(f"voice: sped up x{sp:g} (tempo and pitch)")
+            af = "aresample=44100"
+            if sp > 1.001:
+                af += f",asetrate={int(44100 * sp)},aresample=44100"
+            if tp > 1.001:
+                af += f",atempo={tp:.3f}"
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", src, "-af", af, "-ac", "1", fast], check=True)
+            print(f"voice: sped up x{sp:g} (tempo and pitch)" + (f" + tempo x{tp:g}" if tp > 1.001 else ""))
             src = fast
         audio, sr, words = align(src, S.LINES)
     else:

@@ -247,7 +247,12 @@ def avatar(look, pos, yaw=0.0, pose=None, expr="smile", alpha=1.0, flash=0.0):
         else:
             out.append(rbox((0.98, 2.0, 1.0), sk, 0.09, matrix=m, offset=(0, -0.85, 0), n=3, **kw))
         if side == -1 and p.get("hold"):
-            out.append(prop_vertices(p["hold"], m @ translate(0, -1.95, 0.3)))
+            hm = m @ translate(0, -1.95, 0.3)
+            if p["hold"] == "umbrella":              # umbrellas stand upright from the hand, canopy over the head
+                up = torso_m.copy()
+                up[:3, 3] = hm[:3, 3]
+                hm = up @ translate(0, 1.1, 0.3)
+            out.append(prop_vertices(p["hold"], hm))
     # head (1.25 cube) pivot at neck y=4
     talk = p.get("talk", 0.0)
     hp = p.get("head_pitch", 0.0) + np.sin(p.get("talk_phase", t * 11)) * 0.06 * talk
@@ -404,9 +409,11 @@ def prop_vertices(name, m, **kw):
         return cat([box((0.9, 1.1, 0.6), "c_tan", matrix=m, offset=(0, 0.55, 0), **kw),
                     box((0.3, 0.35, 0.3), "c_red", matrix=m, offset=(-0.15, 1.2, 0), **kw),
                     box((0.25, 0.4, 0.25), "c_lime", matrix=m, offset=(0.2, 1.2, 0.05), **kw)])
-    if name == "umbrella":
-        return cat([box((0.08, 2.2, 0.08), "c_dark_gray", matrix=m, offset=(0, 1.1, 0), **kw),
-                    rbox((2.6, 0.5, 2.6), "c_red", 0.25, matrix=m, offset=(0, 2.3, 0), n=3, **kw)])
+    if name == "umbrella":                           # yellow canopy, stepped dome
+        return cat([box((0.1, 3.4, 0.1), "c_dark_gray", matrix=m, offset=(0, 1.7, 0), **kw),
+                    rbox((3.6, 0.35, 3.6), "c_yellow", 0.2, matrix=m, offset=(0, 3.35, 0), n=3, **kw),
+                    rbox((2.4, 0.35, 2.4), "c_yellow", 0.2, matrix=m, offset=(0, 3.6, 0), n=3, **kw),
+                    box((0.18, 0.3, 0.18), "c_dark_gray", matrix=m, offset=(0, 3.85, 0), **kw)])
     if name == "letter":
         return box((0.9, 0.6, 0.05), "c_cream", matrix=m, offset=(0, 0.3, 0), **kw)
     if name == "flashlight":
