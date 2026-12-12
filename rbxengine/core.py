@@ -392,6 +392,17 @@ def prop_vertices(name, m, **kw):
         return cat([box((1.4, 0.7, 1.4), "c_pink", matrix=m, offset=(0, 0.35, 0), **kw),
                     box((1.42, 0.15, 1.42), "c_white", matrix=m, offset=(0, 0.72, 0), **kw),
                     box((0.1, 0.4, 0.1), "c_yellow", matrix=m, offset=(0, 1.0, 0), emissive=0.8, **kw)])
+    if name == "sandwich":                           # stacked bread, turkey, lettuce
+        return cat([box((1.3, 0.22, 1.0), "c_tan", matrix=m, offset=(0, 0.15, 0), **kw),
+                    box((1.36, 0.12, 1.06), "c_lime", matrix=m, offset=(0, 0.32, 0), **kw),
+                    box((1.3, 0.16, 1.0), "c_pink", matrix=m, offset=(0, 0.46, 0), **kw),
+                    box((1.3, 0.22, 1.0), "c_tan", matrix=m, offset=(0, 0.65, 0), **kw)])
+    if name == "trophy":                             # gold cup on a dark base
+        return cat([box((0.9, 0.3, 0.9), "c_dark_gray", matrix=m, offset=(0, 0.15, 0), **kw),
+                    box((0.25, 0.6, 0.25), "c_gold", matrix=m, offset=(0, 0.6, 0), emissive=0.3, **kw),
+                    box((1.0, 0.9, 1.0), "c_gold", matrix=m, offset=(0, 1.35, 0), emissive=0.35, **kw),
+                    box((0.25, 0.5, 0.25), "c_gold", matrix=m, offset=(0.65, 1.4, 0), emissive=0.3, **kw),
+                    box((0.25, 0.5, 0.25), "c_gold", matrix=m, offset=(-0.65, 1.4, 0), emissive=0.3, **kw)])
     if name == "sword":
         return cat([box((0.18, 1.8, 0.08), "c_silver", matrix=m, offset=(0, 1.2, 0), emissive=0.15, **kw),
                     box((0.6, 0.12, 0.2), "c_gold", matrix=m, offset=(0, 0.3, 0), **kw)])

@@ -447,10 +447,28 @@ def studio(time="day", color="white"):
     return Set("studio", cat(v), None, env, dict(center=(0, 0, 0), a=(-2.5, 0, 0), b=(2.5, 0, 0)))
 
 
+def newsroom(time="day"):
+    """TV news studio: big glowing screen wall, anchor desk, studio lights, colourful backdrop panels."""
+    v = room_shell(w=30, d=26, floor="m_tiles", wall="navy", window="m_window", door=False)
+    v += [part((0, 6.0, -12.6), (16, 8, 0.4), "m_tv", emissive=0.55),               # screen wall
+          part((0, 1.6, -12.4), (17, 0.5, 0.6), "dark_gray"), part((0, 10.3, -12.4), (17, 0.5, 0.6), "dark_gray"),
+          *[part((sx * 11.5, 6.0, -12.6), (5, 9, 0.3), c, emissive=0.15) for sx, c in ((-1, "red"), (1, "royal_blue"))],
+          part((0, 1.5, -6.5), (10, 3.0, 2.2), "royal_blue"), part((0, 3.1, -6.5), (10.4, 0.3, 2.6), "white"),
+          part((0, 1.5, -5.35), (10, 0.6, 0.1), "red", emissive=0.25)]
+    for sx in (-1, 1):                                                             # studio lights on stands
+        v += [part((sx * 12, 2.6, 4), (0.25, 5.2, 0.25), "dark_gray"),
+              part((sx * 12, 5.6, 4), (1.6, 1.2, 1.2), "dark_gray"), part((sx * 12, 5.6, 3.35), (1.3, 0.9, 0.1), "white", emissive=0.9)]
+    v.append(bunting((-14, 10.4, -12.2), (14, 10.4, -12.2), sag=0.7, n=18))
+    return Set("newsroom", cat(v), None, env_for("day", indoor=True), dict(
+        center=(0, 0, 5), a=(-3, 0, 5.5), b=(3, 0, 5.5), anchor=(0, 0, -8.3), anchor_l=(-3, 0, -8.3),
+        screen=(0, 0, -10), side=(-8, 0, 1)), cam_yaw=(-70, 70), indoor=True)
+
+
 SETS = {"bedroom": bedroom, "kitchen": kitchen, "living_room": living_room, "classroom": classroom,
         "hallway": hallway, "hospital": hospital, "store": store, "street": street, "park": park,
         "baseplate": baseplate, "obby": obby, "beach": beach, "snow_town": snow_town,
-        "spooky_forest": spooky_forest, "rooftop": rooftop, "studio": studio}
+        "spooky_forest": spooky_forest, "rooftop": rooftop, "studio": studio,
+        "newsroom": newsroom}
 
 
 def build(name, time="day", **kw):
@@ -473,6 +491,7 @@ def build(name, time="day", **kw):
 FURNITURE = {'bedroom': [(-11.5, -11, -4.5, -1), (7, -10.6, 12, -8.6), (-3, -11.2, 1, -9.8)], 'kitchen': [(-11, -10.8, 3, -8.2), (5.5, -10.9, 9.5, -8.3), (-4, -1, 4, 4), (-7.1, 0.4, -4.9, 2.6), (4.9, 0.4, 7.1, 2.6)], 'living_room': [(-7, -9.1, 7, -5), (-3, -3, 3, 0), (9.1, -5, 10.6, 1), (-11.4, -9.4, -9.6, -7.6)], 'classroom': [(-3, -10.5, 3, -7.5), (-10.7, -4.2, -7.3, -0.2999999999999998), (-4.7, -4.2, -1.3, -0.2999999999999998), (1.3, -4.2, 4.7, -0.2999999999999998), (7.3, -4.2, 10.7, -0.2999999999999998), (-10.7, 0.8, -7.3, 4.7), (-4.7, 0.8, -1.3, 4.7), (1.3, 0.8, 4.7, 4.7), (7.3, 0.8, 10.7, 4.7), (-10.7, 5.8, -7.3, 9.7), (-4.7, 5.8, -1.3, 9.7), (1.3, 5.8, 4.7, 9.7), (7.3, 5.8, 10.7, 9.7)], 'hospital': [(-8.5, -10, -3.5, 0), (-0.3, -10.3, 2.3, -9.3)], 'store': [(-11.1, -11, -8.3, 3), (-4.1, -11, -1.3, 3), (2.9, -11, 5.7, 3), (9, 0, 13, 8)], 'street': [(10, -3.9, 18, 0.3), (-24, -0.1, -16, 4.1)], 'park': [(-3.6, -5.3, 3.6, -3.0), (10, -0.5, 22, 8.5)], 'beach': [(-11.6, -6, -8.4, 0)]}
 
 FURNITURE.update({
+    "newsroom": [(-5.2, -7.8, 5.2, -5.2), (-14, -13, 14, -12.2), (-12.4, 3.4, -11.6, 4.6), (11.6, 3.4, 12.4, 4.6)],
     "snow_town": [(4.2, -1.8, 7.8, 1.8)],                                     # snowman
     "baseplate": [(-20.5, -22.5, -15.5, -17.5), (13.5, -26.5, 18.5, -21.5), (23.5, 1.5, 28.5, 6.5),
                   (-30.5, 3.5, -25.5, 8.5)],                                  # coloured blocks
