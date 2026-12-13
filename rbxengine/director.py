@@ -60,6 +60,12 @@ class Director:
         self.story = story
         self.words = words
         self.lines = story["lines"]
+        # A story may bring its OWN places: STORY["sets"] = {name: builder(time) -> Set}, built from the
+        # helpers in rbxengine/worlds.py and rbxengine/sets.py (new assets for every Short), plus optional
+        # STORY["furniture"] = {name: [(x0, z0, x1, z1), ...]} for floor areas people must not stand in.
+        for _name, _fn in (story.get("sets") or {}).items():
+            S.SETS[_name] = _fn
+        S.FURNITURE.update(story.get("furniture") or {})
         self.cast = {k: C.ensure_look(v) for k, v in story["cast"].items()}
         # background walkers (a small reusable pool of original extras)
         from .heroes import EXTRAS

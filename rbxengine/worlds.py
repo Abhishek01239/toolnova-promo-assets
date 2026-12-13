@@ -545,3 +545,32 @@ WORLD_NOTES = {
     "desert_planet": "rust-red sand, striped rock pillars, stone arch, alien cacti, TWO suns",
     "ocean_floor": "underwater: coral forests, kelp, bubbles, jelly lights, sunken stone ring",
 }
+
+
+# ------------------------------------------------------------------ kit for story-made worlds
+# Every Short builds its OWN world or town in its story.py from these helpers (and part/ball/box/rbox,
+# sets.house/tree/lamp/bunting/shop_sign, nature.*), then registers it with
+#   STORY = dict(..., sets={"my_world": my_world}, furniture={"my_world": [...]})
+# and uses set="my_world" in SHOTS. See projects/roblox_story/samples/custom_world_example.py.
+def new_colors(**rgb):
+    """Add this Short's own colours to the palette, e.g. new_colors(moon_jade=(90, 220, 170))."""
+    from . import textures as T
+    for k, v in rgb.items():
+        T.PALETTE[k] = tuple(int(c) for c in v)
+
+
+def world_base(name, time, pieces, trans=None, ground="alien_violet", plaza=None, sky=None, marks=None,
+               paths=None, size=90, plaza_rect=(-10, -10, 10, 14)):
+    """Ground + optional plaza + the story's own pieces + its sky, as a Set.
+    sky: dict for alien_env (zenith, horizon, below required; sun, ambient, fog, stars, clouds, exposure …).
+    Bright grounds blow out: keep ambient around 0.6–0.75 and exposure 0.9–1.0 for light colours."""
+    v = [tiled(-size, -size, size, size, 0, ground, step=15, th=0.6)]
+    if plaza:
+        x0, z0, x1, z1 = plaza_rect
+        v.append(tiled(x0, z0, x1, z1, 0.04, plaza, step=5, th=0.1))
+    v += [p for p in pieces if p is not None and len(p)]
+    sky = dict(sky or dict(zenith=(0.22, 0.08, 0.48), horizon=(0.95, 0.5, 0.82), below=(0.5, 0.3, 0.6)))
+    z, h, b = sky.pop("zenith"), sky.pop("horizon"), sky.pop("below")
+    env = alien_env(time, z, h, b, **sky)
+    tr = [t for t in (trans or []) if t is not None and len(t)]
+    return Set(name, cat(v), cat(tr) if tr else None, env, _marks(**(marks or {})), paths=paths or PATHS)
