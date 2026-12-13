@@ -34,6 +34,17 @@ PALETTE = {
     "bark": (112, 76, 50), "birch": (236, 233, 224), "rock": (132, 132, 138), "rock_dark": (100, 101, 110),
     "hill": (104, 168, 86), "hill_far": (128, 182, 122), "palm_leaf": (82, 162, 70),
     "leaf_orange": (232, 130, 45), "leaf_red": (200, 60, 45), "leaf_yellow": (240, 195, 60),
+    # alien worlds (rbxengine/worlds.py)
+    "alien_violet": (126, 78, 190), "alien_lilac": (170, 120, 225), "crystal_cyan": (80, 232, 255),
+    "crystal_pink": (255, 96, 222), "crystal_mint": (120, 255, 205), "moss_teal": (38, 176, 160),
+    "moss_blue": (64, 120, 225), "shroom_pink": (255, 108, 182), "shroom_orange": (255, 146, 52),
+    "shroom_stem": (238, 226, 255), "obsidian": (34, 26, 44), "lava_rock": (66, 44, 50), "magma": (255, 92, 22),
+    "rust_sand": (214, 108, 62), "rust_rock": (166, 74, 48), "candy_pink": (255, 176, 214),
+    "candy_mint": (160, 246, 214), "candy_lemon": (255, 240, 140), "candy_sky": (160, 210, 255),
+    "ice_glow": (160, 238, 255), "aurora_green": (80, 255, 170), "aurora_violet": (182, 104, 255),
+    "coral_red": (255, 92, 112), "coral_yellow": (255, 212, 72), "kelp": (44, 170, 120), "sea_sand": (232, 214, 160),
+    "planet_ring": (240, 208, 255), "planet_a": (255, 152, 92), "planet_b": (110, 200, 255), "planet_c": (150, 255, 170),
+    "neon_violet": (192, 92, 255), "neon_orange": (255, 150, 40), "chrome": (212, 218, 236), "alien_lime": (176, 255, 96),
 }
 SKINS = {"yellow": (245, 205, 48), "light": (250, 214, 180), "tan": (222, 170, 120),
          "brown": (160, 105, 70), "dark": (100, 65, 45), "pale": (235, 235, 230), "green": (120, 200, 110),

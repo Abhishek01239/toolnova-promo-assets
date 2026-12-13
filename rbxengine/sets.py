@@ -496,3 +496,9 @@ FURNITURE.update({
     "baseplate": [(-20.5, -22.5, -15.5, -17.5), (13.5, -26.5, 18.5, -21.5), (23.5, 1.5, 28.5, 6.5),
                   (-30.5, 3.5, -25.5, 8.5)],                                  # coloured blocks
 })
+
+
+# Alien worlds (rbxengine/worlds.py): places that look nothing like Earth.
+from . import worlds as _worlds  # noqa: E402
+SETS.update(_worlds.SETS)
+FURNITURE.update(_worlds.FURNITURE)
