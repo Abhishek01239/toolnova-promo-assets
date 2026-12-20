@@ -26,7 +26,9 @@ shot = {
   actor extras: "ghost": true (translucent floating glowing spirit; give it skin "ghost" in CAST),
                 "aura": [r, g, b] (glowing motes around a character: powers, magic objects; the character shines too),
                 "aura_at": "word" / "aura_until": "word" (switch the aura on/off at a word or seconds), "aura_lit": false (motes only),
-  story "captions": "reference" (default: normal-case white words, centre-lower) | "big" (old capitals)
+  story "captions": "reference" = "town" (default: one pale-yellow word at a time, centre-lower) | "big" (old capitals)
+  REFERENCE LOOK (owner 2026-12-20): read README.md "REFERENCE LOOK" — giant signature asset, land to the horizon,
+  crowds, aerial/epic/follow/establish shots in every Short, a camera that never stands still.
                     | "town" (1-3 bold words in the lower third, keywords in their colour, e.g. yellow),
   "title": {"text": "DAY 1", "emoji": "😱", "word": "word", "dur": 1.4},
   "sfx": [["pop", "word"], ["whoosh", 0.0]],    # name + word cue or seconds after shot start
@@ -106,13 +108,13 @@ class Director:
                      if re.sub(r"[^A-Za-z]", "", w["word"]).upper() in kws or w["word"].rstrip(".,").endswith(("!", "?"))
                      or (len(re.sub(r"[^A-Z]", "", w["word"])) >= 2 and w["word"].isupper())]
         self._labels = []
-        if story.get("captions", "reference") == "town":     # measured hit style: 1-3 bold words, lower third,
-            self.subs = ov.Subtitles(words, keywords=story.get("keywords"), max_words=3, max_chars=18,  # keywords yellow
+        if story.get("captions", "reference") == "town_old":   # old 1-3 white words in the lower third
+            self.subs = ov.Subtitles(words, keywords=story.get("keywords"), max_words=3, max_chars=18,
                                      y=1470, size=78, highlight=(255, 255, 255))
         elif story.get("captions", "reference") == "big":
             self.subs = ov.Subtitles(words, keywords=story.get("keywords"), max_words=1, max_chars=14,
                                      y=1290, size=128, highlight=(255, 255, 255))
-        else:                                             # reference style (default since 2026-12-09)
+        else:   # reference style: one pale-yellow word at a time ("town" maps here too since 2026-12-20)
             from .ui import RefSubtitles
             self.subs = RefSubtitles(words, keywords=story.get("keywords"))
         self.r = renderer
