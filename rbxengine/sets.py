@@ -474,10 +474,27 @@ SETS = {"bedroom": bedroom, "kitchen": kitchen, "living_room": living_room, "cla
 def build(name, time="day", **kw):
     from . import core
     core.SOLIDS.clear()
-    st = SETS[name](time, **kw) if name != "spooky_forest" else SETS[name](time)
+    kw2 = {k: v for k, v in kw.items() if k not in ('clouds', 'skirt')}
+    st = SETS[name](time, **kw2) if name != "spooky_forest" else SETS[name](time)
     st.solids = list(core.SOLIDS) if not st.indoor else []      # (lo, hi, kind)
     core.SOLIDS.clear()
     st.furniture = list(FURNITURE.get(name, []))
+    sky = st.env["sky"]
+    skirt = getattr(st, "skirt", SKIRT.get(name))
+    if not st.indoor and skirt and kw.get("skirt", True):
+        # the land goes on to the horizon: a huge ground under the set plus woods, so wide/aerial shots never
+        # show the edge of the world
+        from . import nature as _N
+        extra = [tiled(-700, -700, 700, 700, -0.32, skirt, step=25 if skirt == "m_water" else 50, th=0.3)]
+        if skirt in ("m_grass", "grass", "m_snow", "snow", "leaf_a", "leaf_b", "hill") and getattr(st, "woods", True):
+            extra.append(_N.forest_ring(seed=sum(map(ord, name)), snow=skirt == "m_snow"))
+        st.verts = cat([st.verts] + extra)
+    if (not st.indoor and kw.get("clouds", getattr(st, "cumulus", True)) and sky.get("sun_vis", 1) >= 0.5
+            and st.env["fog"]["end"] > 150):
+        sky["clouds"] = 0.0                   # the procedural sky streaks look blocky next to real clouds
+        from .nature import cloud_bank        # big puffy clouds on every day/sunset outdoor set
+        cb = cloud_bank(seed=sum(map(ord, name)), col=getattr(st, "cloud_col", "white"))
+        st.verts = cat([st.verts, cb]) if st.verts is not None else cb
     if not st.indoor:                 # houses and tree trunks count as obstacles for feet too
         for lo, hi, kind in st.solids:
             if kind == "house":
@@ -487,6 +504,9 @@ def build(name, time="day", **kw):
                 st.furniture.append((float(cx - 0.8), float(cz - 0.8), float(cx + 0.8), float(cz + 0.8)))
     return st
 
+
+SKIRT = {"street": "m_grass", "park": "m_grass", "beach": "m_water", "snow_town": "m_snow", "rooftop": "m_grass",
+         "spooky_forest": "m_grass"}
 
 FURNITURE = {'bedroom': [(-11.5, -11, -4.5, -1), (7, -10.6, 12, -8.6), (-3, -11.2, 1, -9.8)], 'kitchen': [(-11, -10.8, 3, -8.2), (5.5, -10.9, 9.5, -8.3), (-4, -1, 4, 4), (-7.1, 0.4, -4.9, 2.6), (4.9, 0.4, 7.1, 2.6)], 'living_room': [(-7, -9.1, 7, -5), (-3, -3, 3, 0), (9.1, -5, 10.6, 1), (-11.4, -9.4, -9.6, -7.6)], 'classroom': [(-3, -10.5, 3, -7.5), (-10.7, -4.2, -7.3, -0.2999999999999998), (-4.7, -4.2, -1.3, -0.2999999999999998), (1.3, -4.2, 4.7, -0.2999999999999998), (7.3, -4.2, 10.7, -0.2999999999999998), (-10.7, 0.8, -7.3, 4.7), (-4.7, 0.8, -1.3, 4.7), (1.3, 0.8, 4.7, 4.7), (7.3, 0.8, 10.7, 4.7), (-10.7, 5.8, -7.3, 9.7), (-4.7, 5.8, -1.3, 9.7), (1.3, 5.8, 4.7, 9.7), (7.3, 5.8, 10.7, 9.7)], 'hospital': [(-8.5, -10, -3.5, 0), (-0.3, -10.3, 2.3, -9.3)], 'store': [(-11.1, -11, -8.3, 3), (-4.1, -11, -1.3, 3), (2.9, -11, 5.7, 3), (9, 0, 13, 8)], 'street': [(10, -3.9, 18, 0.3), (-24, -0.1, -16, 4.1)], 'park': [(-3.6, -5.3, 3.6, -3.0), (10, -0.5, 22, 8.5)], 'beach': [(-11.6, -6, -8.4, 0)]}
 

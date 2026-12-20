@@ -17,8 +17,10 @@ shot = {
                     "hold": "phone", "talk": true, "hidden_until": "word", "alpha": 1.0,
                     "tag": "Mia", "tag_at": [["word", "Mia 2,000"]]}},   # name tag text (default: cast name)
   "props": [{"name": "cake", "mark": "table" | [x, y, z], "yaw": 0, "scale": 1.0}],
-  "cam": {"shot": "player|close|medium|wide|two|ots|low|high|top|pov",   # player: wide-lens player camera above head height "on": "me", "other": "mom",
-          "yaw": 15, "move": "static|push|pull|orbit|pan|crane|shake|whip|glide", "fov": 50},
+  "cam": {"shot": "player|close|medium|wide|two|ots|low|high|top|pov|aerial|establish|epic|follow",
+          # aerial: drone view high over the whole world; establish: wide high view of a place;
+          # epic: worm's-eye looking up at something huge ("look_up": extra height); follow: chase cam ("heading")   # player: wide-lens player camera above head height "on": "me", "other": "mom",
+          "yaw": 15, "move": "static|push|pull|orbit|pan|crane|shake|whip|glide|fly|reveal|dive", "fov": 50},
   "fx": {"flash": "word", "shake": 0.0-1.0, "tint": [r, g, b], "sat": 1.0, "zoom_word": "word",
          "sparkle": "word" | {"at": "word", "who": "me", "color": [1, 0.9, 0.35]} | [...]},  # glow burst
   actor extras: "ghost": true (translucent floating glowing spirit; give it skin "ghost" in CAST),
@@ -385,7 +387,8 @@ class Director:
         lo, hi = st.cam_yaw
         yaw = float(np.clip(yaw, lo, hi))
         dist = {"player": 12.5, "close": 6.4, "medium": 8.5, "wide": 19.0, "two": 9.0, "ots": 7.0, "low": 9.5,
-                "high": 10.0, "top": 0.01, "pov": 0.0}.get(kind, 8.5)
+                "high": 10.0, "top": 0.01, "pov": 0.0, "aerial": 70.0, "epic": 11.0, "follow": 11.5,
+                "establish": 34.0}.get(kind, 8.5)
         if st.indoor:
             dist = min(dist, 15.0)
         if move == "push":
@@ -399,7 +402,8 @@ class Director:
         target = on + np.array([0, HEAD_Y if kind == "close" else (3.9 if kind == "low" else
                                     (2.9 if kind == "player" else 3.4)), 0], np.float32)
         eye_h = {"player": 10.0, "close": HEAD_Y + 0.15, "medium": 4.6, "wide": 8.0, "two": 4.8, "ots": 5.0,
-                 "low": 2.3, "high": 13.0, "top": 26.0, "pov": HEAD_Y}.get(kind, 4.6)
+                 "low": 2.3, "high": 13.0, "top": 26.0, "pov": HEAD_Y, "aerial": 30.0, "epic": 0.9,
+                 "follow": 5.6, "establish": 14.0}.get(kind, 4.6)
         if kind == "two" and other is not None:
             mid = (on + other) / 2
             sep = float(np.linalg.norm(other - on))
@@ -419,6 +423,19 @@ class Director:
             return self._finish(c, eye, target, t, sh, fov=c.get("fov", 60))
         if move == "crane":
             eye_h += -3 + 9 * ke
+        elif move == "reveal":                  # rise from the ground and pull back until the whole place shows
+            eye_h = 1.2 + (eye_h * 1.6 + 6.0) * ke
+            dist *= 0.75 + 0.6 * ke
+        elif move == "fly":                     # drone travelling forward over the world towards the subject
+            dist *= 1.45 - 0.7 * ke
+            eye_h *= 1.15 - 0.3 * ke
+        elif move == "dive":                    # swoop down from high above to the subject
+            eye_h = eye_h + (1 - ke) * 40.0
+            dist *= 1.0 + (1 - ke) * 1.2
+        if kind == "epic":                      # worm's-eye: giant things tower over the frame
+            target = target + np.array([0, float(c.get("look_up", 1.5)), 0], np.float32)
+        if kind in ("aerial", "establish"):
+            target = np.asarray(on, np.float32) + np.array([0, 1.0 if kind == "establish" else 9.0, 0], np.float32)
         a = np.radians(yaw)
         eye = target + np.array([np.sin(a) * dist, 0, np.cos(a) * dist], np.float32)
         eye[1] = (on[1] if kind != "two" else target[1] - 3.5) + eye_h
@@ -426,7 +443,12 @@ class Director:
             eye = target + np.array([0.01, 24.0, 0.6], np.float32)
         if kind == "high":
             eye = target + np.array([np.sin(a) * dist, 11.0, np.cos(a) * dist], np.float32)
-        fov = c.get("fov", {"player": 62, "close": 44, "low": 55, "wide": 50, "top": 45}.get(kind, 48))
+        if kind == "follow":                    # chase cam behind the subject, the way Roblox players see the game
+            fy = np.radians(float(c.get("heading", yaw)))
+            eye = target - np.array([np.sin(fy) * dist, 0, np.cos(fy) * dist], np.float32)
+            eye[1] = on[1] + eye_h
+        fov = c.get("fov", {"player": 62, "close": 44, "low": 55, "wide": 50, "top": 45, "aerial": 52, "epic": 72,
+                            "follow": 64, "establish": 55}.get(kind, 48))
         return self._finish(c, eye, target, t, sh, fov=fov)
 
     def _unblock(self, st, eye, target):
@@ -538,7 +560,7 @@ class Director:
         sat = fx.get("sat", 1.34)
         if sat >= 1.0:                                   # vivid by default; only deliberate grading (flashback) goes lower
             sat = max(sat, 1.3)
-        post = dict(bloom=0.28, bloom_threshold=0.8, saturation=sat, contrast=1.1, vignette=0.18,
+        post = dict(bloom=0.16, bloom_threshold=0.86, saturation=sat, contrast=1.12, vignette=0.12,
                     vibrance=0.45 if sat >= 1.0 else 0.0, highlight_tint=(1.04, 1.01, 0.95))
         if fx.get("tint"):
             post["tint"] = fx["tint"]
@@ -565,9 +587,8 @@ class Director:
         return dict(camera=cam, sky=sky, light=light, fog=fog, particles=parts, particles_add=glow_p,
                     static=[key], static_trans=[key + ":t"] if st.trans is not None else [],
                     dynamic=C.cat(verts), dynamic_trans=C.cat(shadows), post=post,
-                    shadow_static=not st.indoor,
-                    dof=sh.get("cam", {}).get("dof", {"close": 0.95, "medium": 0.6, "two": 0.55, "ots": 0.7,
-                                                       "low": 0.5}.get(sh.get("cam", {}).get("shot", "medium"), 0.0)),
+                    shadow_static=not st.indoor, indoor=st.indoor, ssao=fx.get("ssao", 1.0),
+                    dof=sh.get("cam", {}).get("dof", {}.get(sh.get("cam", {}).get("shot", "medium"), 0.0)),
                     shadow_strength=fx.get("shadows", 0.45 if st.env["sky"].get("sun_vis", 1) < 0.5 else
                                          (0.55 if st.indoor else 0.8)))
 

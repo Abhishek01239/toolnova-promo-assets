@@ -57,7 +57,12 @@ class RefSubtitles(_ov.Subtitles):
     """Captions like the owner's reference: one word at a time, normal case as spoken, white with a dark
     outline, medium size, sitting just below the centre of the frame. Keywords may be coloured."""
 
-    def __init__(self, words, keywords=None, y=1185, size=86):
+    FILL = (255, 238, 88)          # the reference channels' pale-yellow word with a heavy black outline
+    SMALL = {"a", "an", "the", "and", "but", "or", "so", "of", "to", "in", "on", "at", "for", "with", "it", "is",
+             "was", "i", "my", "me", "we", "he", "she", "they", "his", "her", "its", "that", "this", "as", "be",
+             "by", "if", "up", "out", "from", "had", "has", "have", "did", "do", "are", "were", "you", "your"}
+
+    def __init__(self, words, keywords=None, y=1250, size=92):
         super().__init__(words, keywords=keywords, max_words=1, max_chars=14, y=y, size=size,
                          highlight=(255, 255, 255))
 
@@ -79,8 +84,9 @@ class RefSubtitles(_ov.Subtitles):
             if not txt:
                 return
             key = _re.sub(r"[^A-Z]", "", txt.upper())
-            col = self.kw.get(key, (255, 255, 255))
+            col = self.kw.get(key, self.FILL)
             k = min(1.0, max(0.0, (t - t0) / 0.1))
-            size = self.size * (0.85 + 0.15 * _eob(k))
+            weight = 0.62 if txt.lower().strip("'!?-") in self.SMALL else (1.12 if len(txt) >= 6 or key in self.kw else 1.0)
+            size = self.size * weight * (0.85 + 0.15 * _eob(k))
             _ov.draw_text(layer, txt, (540, self.y), size, fill=col, scale=1.0, alpha=1.0)
             return

@@ -560,7 +560,7 @@ def new_colors(**rgb):
 
 
 def world_base(name, time, pieces, trans=None, ground="alien_violet", plaza=None, sky=None, marks=None,
-               paths=None, size=90, plaza_rect=(-10, -10, 10, 14)):
+               paths=None, size=90, plaza_rect=(-10, -10, 10, 14), skirt=True):
     """Ground + optional plaza + the story's own pieces + its sky, as a Set.
     sky: dict for alien_env (zenith, horizon, below required; sun, ambient, fog, stars, clouds, exposure …).
     Bright grounds blow out: keep ambient around 0.6–0.75 and exposure 0.9–1.0 for light colours."""
@@ -573,4 +573,7 @@ def world_base(name, time, pieces, trans=None, ground="alien_violet", plaza=None
     z, h, b = sky.pop("zenith"), sky.pop("horizon"), sky.pop("below")
     env = alien_env(time, z, h, b, **sky)
     tr = [t for t in (trans or []) if t is not None and len(t)]
-    return Set(name, cat(v), cat(tr) if tr else None, env, _marks(**(marks or {})), paths=paths or PATHS)
+    st = Set(name, cat(v), cat(tr) if tr else None, env, _marks(**(marks or {})), paths=paths or PATHS)
+    if skirt:                         # the ground runs on to the horizon (set skirt=False for floating worlds)
+        st.skirt = ground if skirt is True else skirt
+    return st

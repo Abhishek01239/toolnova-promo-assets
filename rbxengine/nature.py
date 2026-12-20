@@ -238,3 +238,45 @@ def planter(x, z, seed=0):
         out.append(rbox((0.3, 0.2, 0.3), ("pink", "yellow", "red", "violet", "orange")[int(rg.integers(0, 5))], 0.1,
                         matrix=translate(x + rg.uniform(-0.7, 0.7), rg.uniform(1.7, 1.95), z + rg.uniform(-0.7, 0.7)), n=2))
     return cat(out)
+
+
+def cumulus(x, y, z, s=1.0, seed=0, col="white", glow=0.72):
+    """One big puffy cartoon cloud: a flat-bottomed heap of soft balls (the reference channels' sky)."""
+    rg = np.random.default_rng(seed)
+    out = []
+    n = int(rg.integers(6, 10))
+    for i in range(n):
+        f = i / max(n - 1, 1) - 0.5
+        r = s * rg.uniform(4.5, 8.0) * (1.0 - abs(f) * 0.9)
+        cx = x + f * s * 26 + rg.uniform(-2, 2) * s
+        cz = z + rg.uniform(-5, 5) * s
+        cy = y + r * 0.55 + rg.uniform(0, 2) * s * (1 - abs(f))
+        out.append(rbox((r * 2.1, r * 1.7, r * 2.0), col, r * 0.95, matrix=translate(cx, cy, cz), n=5, emissive=glow))
+    out.append(rbox((s * 30, s * 3.0, s * 11), col, s * 1.5, matrix=translate(x, y + s * 1.2, z), n=3, emissive=glow))
+    return cat(out)
+
+
+def cloud_bank(count=18, r0=170.0, r1=260.0, h0=55.0, h1=95.0, seed=0, col="white", glow=0.72):
+    """A ring of big cumulus clouds around the world so every outdoor shot has a living sky."""
+    rg = np.random.default_rng(seed + 77)
+    out = []
+    for i in range(count):
+        a = i / count * 2 * np.pi + rg.uniform(-0.2, 0.2)
+        d = rg.uniform(r0, r1)
+        out.append(cumulus(np.cos(a) * d, rg.uniform(h0, h1), np.sin(a) * d, s=rg.uniform(1.0, 1.8),
+                           seed=seed * 31 + i, col=col, glow=glow))
+    return cat(out)
+
+
+def forest_ring(r0=95.0, r1=170.0, count=110, seed=0, snow=False, kinds=("pine", "oak")):
+    """Dense woods out to the horizon (big distant trees) so aerial shots show a whole land, not a floating slab."""
+    rg = np.random.default_rng(seed + 991)
+    out = []
+    for i in range(count):
+        a = rg.uniform(0, 2 * np.pi)
+        d = np.sqrt(rg.uniform(r0 * r0, r1 * r1))
+        x, z = np.cos(a) * d, np.sin(a) * d
+        k = kinds[int(rg.integers(len(kinds)))]
+        sc = rg.uniform(1.8, 3.0)
+        out.append(pine(x, z, sc, seed=i, snow=snow) if k == "pine" else oak(x, z, sc, seed=i))
+    return cat(out)
