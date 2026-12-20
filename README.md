@@ -85,7 +85,7 @@ The channel's breakouts (2.7k–23k views) held 85–103 % at 10 s and 70–93 %
 3. No shot over 3.0 s in the first 30 s, none over 4.0 s later; a cut or sound beat at least every 3.5 s (no dead stretch).
 Story rules that come with it:
 - Cut every line that only explains. If a sentence does not change what happens, delete it.
-- Re-hook at about 20–25 s and 45–50 s with a new problem line ("But then the bridge started to tilt.") — the slide between 10 s and 30 s is the second-biggest leak.
+- Re-hook at about 15–20 s and 30–35 s with a new problem line ("But then the bridge started to tilt.") — the slide between 10 s and 30 s is the second-biggest leak.
 - A world rule you can SEE at a glance (glowing, shrinking, floating, freezing, giant). Avoid hidden-mystery premises (weakest type: 34 % average view).
 - The ending loops back into the first line so replays count.
 - Description line 1 = the story's own first spoken line only (never a template like "A roblox story time about a ..."; two Shorts that opened that way got 3 views).
