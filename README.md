@@ -73,6 +73,24 @@ this is unofficial fan animation.
 | `rbxengine/director.py` | the shot-list director: a STORY dict -> frames, captions, music sections, SFX (field reference in its docstring) |
 | `mcengine/tts_natural.py` | natural Kokoro narration; presets `rbx_storyteller` (default), `rbx_bright`, `rbx_female`, `fenrir_michael` |
 
+## VIEW BREAKER — why Shorts freeze at 1k–1.5k and the rules that fix it (owner 2026-12-20, REQUIRED)
+Real YouTube Analytics on 16 of 16 Roblox story Shorts (galaxy-lessons.json, 2026-12-19): every one got ~1,000–1,250 views
+on day 1 and then stopped. 94 % of views come from the Shorts feed, where YouTube tests each Short on ~1,000 viewers and
+only pushes it further if they keep watching. Ours: hook OK at 3 s, then the BIGGEST DROP at 4.7–6.2 s (the end of a long
+first sentence that explains the world), ~74 % left at 10 s, ~39 % at 30 s, 18 % at the end, 45 % average view.
+The channel's breakouts (2.7k–23k views) held 85–103 % at 10 s and 70–93 % average view.
+`python build.py check` now runs a HOOK GATE and is not CLEAN until it passes:
+1. First spoken sentence: max 10 words, finished by 3.2 s — the hero's problem with a stake ("My house just walked off. With Grandpa inside."). Never a sentence that explains the world; SHOW the rule instead.
+2. At least 2 cuts before 5.0 s: the rule visibly acts on the hero while the first line lands.
+3. No shot over 3.0 s in the first 30 s, none over 4.0 s later; a cut or sound beat at least every 3.5 s (no dead stretch).
+Story rules that come with it:
+- Cut every line that only explains. If a sentence does not change what happens, delete it.
+- Re-hook at about 20–25 s and 45–50 s with a new problem line ("But then the bridge started to tilt.") — the slide between 10 s and 30 s is the second-biggest leak.
+- A world rule you can SEE at a glance (glowing, shrinking, floating, freezing, giant). Avoid hidden-mystery premises (weakest type: 34 % average view).
+- The ending loops back into the first line so replays count.
+- Description line 1 = the story's own first spoken line only (never a template like "A roblox story time about a ..."; two Shorts that opened that way got 3 views).
+- One comment question that asks viewers to PICK a side ("Would you save the house or Grandpa?"), not an open question.
+
 ## REFERENCE LOOK — REQUIRED for every Roblox story Short (owner 2026-12-20: "your rendering videos are too low quality + no perfect animation and not enough to enjoy" — make them like the owner's 4 reference Shorts)
 What the references do, measured: (a) EPIC SCALE — giant things (a whole town on a turtle's back, a giant panda over a village, a pyramid of houses, a huge hive) shown from a drone and from the ground looking up; (b) a WORLD THAT GOES TO THE HORIZON — rolling hills, forests, sea, big puffy white clouds, never an empty void or the edge of a slab; (c) CROWDS — dozens of tiny people filling streets, stands and plazas; (d) a camera that NEVER STANDS STILL — drone fly-overs, swoops down, low hero angles, chase cam behind the hero running; (e) a cut every 1.5–3.5 s (35–73 cuts per 2-minute video); (f) warm, bright, saturated daylight with soft shadows; sunset or night only for a turn of the story; (g) ONE recurring hero shown big and clear, often with a sidekick (a pet, a friend).
 How to get it with this engine (pulled engine version has the new lighting, contact shadows, clouds, land-to-horizon, shots):

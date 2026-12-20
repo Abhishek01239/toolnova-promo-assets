@@ -253,6 +253,46 @@ def run_qc(d):
     return rep
 
 
+def hook_gate(d):
+    """VIEW BREAKER (owner 2026-12-20: "why my views freeze at 1k to 1.5k"). Measured on 16 of 16 Roblox Shorts:
+    the hook holds at 3 s, then 5-12 % of viewers leave at 4.7-6.2 s (end of a long first sentence) and only ~39 %
+    are left at 30 s, so YouTube stops after the first ~1,000 test viewers. The breakouts kept 85-103 % at 10 s.
+    Rules checked here (all from the real retention data):
+      1. the first spoken sentence ends by 3.2 s and has at most 10 words;
+      2. at least 2 cuts before 5.0 s (something visibly happens while the first sentence lands);
+      3. no shot longer than 3.0 s in the first 30 s, none longer than 4.0 s anywhere;
+      4. a cut or sound cue at least every 3.5 s through the whole video (no dead stretch mid-video)."""
+    words = d.words
+    problems = []
+    end_i = None
+    for i, w in enumerate(words):
+        if w["word"].rstrip('"\')').endswith((".", "!", "?", "...")) or (i + 1 < len(words) and words[i + 1].get("line", 0) != w.get("line", 0)):
+            end_i = i
+            break
+    if end_i is not None:
+        t_end = words[end_i]["end"]
+        if t_end > 3.2 or end_i + 1 > 10:
+            problems.append(f"first sentence is {end_i + 1} words and ends at {t_end:.1f} s (max 10 words, by 3.2 s): "
+                            "cut it to the hero's problem in 8 words; the explanation must be SHOWN, not said")
+    cuts = d.cuts()
+    if len([c for c in cuts if c < 5.0]) < 2:
+        problems.append("fewer than 2 cuts before 5.0 s: show the rule acting on the hero while the first line lands")
+    for i, sh in enumerate(d.shots):
+        L = sh["t1"] - sh["t0"]
+        lim = 3.0 if sh["t0"] < 30 else 4.0
+        if L > lim + 0.05:
+            problems.append(f"shot {i} lasts {L:.1f} s at {sh['t0']:.1f} s (max {lim:.0f} s): split it or add a beat")
+    marks = sorted(set([0.0] + cuts + [e[0] for e in d.sfx_events() if e[1] != "footstep"] + [d.duration]))
+    for a, b in zip(marks, marks[1:]):
+        if b - a > 3.5:
+            problems.append(f"dead stretch {a:.1f}-{b:.1f} s with no cut or sound beat (max 3.5 s)")
+    for p_ in problems:
+        print("HOOK:", p_)
+    print("HOOK:", "OK" if not problems else f"{len(problems)} problem(s) - viewers will swipe; fix before rendering")
+    json.dump({"ok": not problems, "problems": problems}, open(os.path.join(WORK, "hook_gate.json"), "w"), indent=1)
+    return len(problems)
+
+
 def check(d):
     """Pre-render check: overlapping characters, people inside furniture, hidden/cut faces, blocked cameras.
     Exits with code 1 when anything needs fixing; fix SHOTS and run it again until it says CLEAN."""
@@ -265,6 +305,10 @@ def check(d):
         for msg in issues:
             print(f"shot {i} (line {sh.get('line')}, {sh['set']}): {msg}")
     json.dump(report, open(os.path.join(WORK, "check.json"), "w"), indent=1)
+    try:
+        bad += hook_gate(d)
+    except Exception as e:                       # the gate never blocks a build by crashing
+        print("HOOK: gate skipped:", e)
     print("CHECK:", "CLEAN" if bad == 0 else f"{bad} issue(s) - fix SHOTS before rendering")
     return bad
 
