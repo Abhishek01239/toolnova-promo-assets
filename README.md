@@ -73,6 +73,26 @@ this is unofficial fan animation.
 | `rbxengine/director.py` | the shot-list director: a STORY dict -> frames, captions, music sections, SFX (field reference in its docstring) |
 | `mcengine/tts_natural.py` | natural Kokoro narration; presets `rbx_storyteller` (default), `rbx_bright`, `rbx_female`, `fenrir_michael` |
 
+## FORMAT B — ROBLOX SURVIVAL CHALLENGE (format test from 2026-12-22, owner: "most important thing is getting views")
+Why: ~40 Roblox five-act stories (rivals, dialogue, town mysteries) all stalled at 0.6–1.8k because viewers leave between
+10 s and 30 s (74 % → 40 %). The channel's only breakouts (13k–23k views, 70–93 % average view) were 35–45 s first-person
+SURVIVAL CHALLENGES: "I Survived ONE Block in the Sky… in HARDCORE", "I Crossed a Glass Bridge Over a Bottomless Canyon…
+It Shattered Behind Me" — one physical danger you can see, a countdown, constant action, a last-second save.
+Format B makes that in this engine:
+- 35–45 s, 100–125 spoken words (VALF) / 90–110 (backup voice). One hero ("I"), at most 1–2 other named people, almost no dialogue.
+- Frame 0: the hero big IN the danger (standing on a crumbling platform over lava, a rising flood, a giant rolling ball behind,
+  a floor of disappearing tiles, a closing wall, a tornado, a falling sky island). Line 1 at 0.0 s, ≤8 words, the danger + a
+  number: "I had ten seconds before the floor vanished."
+- Shape: DANGER (0–3 s) → RULE shown, not explained (3–8 s) → ESCALATION, a new, bigger problem every 4–6 s (the plan fails,
+  the danger speeds up, the count drops, something breaks) → DISASTER at ~60–70 % (everything goes wrong at once) → LAST-SECOND
+  SAVE with a clever trick the viewer saw planted earlier (~80–90 %) → one-line payoff that loops into line 1 or a choice question.
+- Camera: `follow` chase cam and `aerial` drone shots of the danger dominate; `epic` looking up at the threat; cuts every
+  1–2 s; the countdown on screen (`title`) where it fits. Big crowd watching from safety at the start or end is welcome.
+- A NEW danger/challenge every Short (never the same hazard, place or trick as the last 10 survival Shorts); obby, disaster,
+  escape, race, "every second X happens", "the floor is lava", height challenges — family-friendly, cartoon peril only.
+- Same engine, voice order, music, captions, Earshot SFX, VIEW BREAKER gate and REFERENCE LOOK rules as format A.
+- Description last line: "Story: FB survival · <hazard> · <place> · <time of day> · <hero look> · voice <x> · <duration>s".
+
 ## VIEW BREAKER — why Shorts freeze at 1k–1.5k and the rules that fix it (owner 2026-12-20, REQUIRED)
 Real YouTube Analytics on 16 of 16 Roblox story Shorts (galaxy-lessons.json, 2026-12-19): every one got ~1,000–1,250 views
 on day 1 and then stopped. 94 % of views come from the Shorts feed, where YouTube tests each Short on ~1,000 viewers and
