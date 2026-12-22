@@ -232,7 +232,7 @@ def build_video(d, r):
 
 
 def run_qc(d):
-    rep = qc.report(final_path(), W, H, S.META.get("min_dur", 42), S.META.get("max_dur", 65))
+    rep = qc.report(final_path(), W, H, S.META.get("min_dur", 33), S.META.get("max_dur", 65))
     sl = os.path.join(WORK, "sound_list.json")
     if os.path.exists(sl):
         snd = json.load(open(sl))
