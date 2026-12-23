@@ -1,0 +1,6 @@
+@import "tailwindcss";
+@font-face{font-family:Mono;src:url(/Monocraft.ttf)}
+@theme{--font-px:Mono,monospace;--color-ink:#1b1f17;--color-dirt:#2a2019;--color-panel:#f4f0e6;--color-line:#cfc6b2;--color-grass:#4c8a2b;--color-grass2:#3b6f20;--color-lava:#c8471a}
+body{background:#e6dfcf;color:var(--color-ink)}
+.btn{box-shadow:inset 3px 3px 0 #ffffff40,inset -3px -3px 0 #00000040}
+:focus-visible{outline:3px solid var(--color-lava);outline-offset:2px}

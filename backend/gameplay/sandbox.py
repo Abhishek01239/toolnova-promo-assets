@@ -1,0 +1,189 @@
+"""Free-form One Block stories. A story is a list of beats; each beat has a spoken line and one action from ACTIONS.
+The player stands on the one block at the centre; the island grows, burns, breaks and fills with things around him."""
+import re
+import numpy as np
+from character.actor import Actor,PI
+from character.animals import animal
+from camera.director import Cameras
+from gameplay.escape import Escape
+from gameplay.world import World,INF
+from world_generation.islands import noise
+from graphics.blocks import *
+from engine.anim import Burst,gather
+from engine.geometry import box_vertices
+BLOCKS="dirt grass stone cobble planks log sand gravel coal iron_ore gold_ore diamond_ore gold iron_block diamond obsidian slime leaves glass tnt lava".split()
+ACTIONS=dict(talk="stand and talk (mood: calm|scared|happy)",look="look around",cheer="jump for joy",break_block="mine the one block (params.block = what appears)",grow="island grows to params.radius 2-5",tree="an oak tree grows",hut="a small plank hut builds itself",animals="params.kind chicken|pig|sheep, params.count 1-5",jackpot="a ring of params.block (default diamond) appears",tnt="params.count 1-6 lit TNT blocks drop in",explode="all TNT explodes and tears holes",fire="fire spreads inward from the edge",collapse="the outer island falls away down to params.radius",lava="lava rises from below, up to just under the island",drain="the lava sinks away",iron_rain="heavy iron blocks crash down (params.count 2-8)",night="day turns to night",day="night turns to day",lightning="lightning strikes the island",launch="a slime block shoots the player high up and back",hurt="player takes damage (params.hearts lost)",heal="player eats and heals",smoke="the one block starts smoking (cliffhanger)",fall="the last block vanishes and the player falls (last beat only)")
+NEED=dict(tree=4,hut=4,animals=3,jackpot=3,tnt=3,iron_rain=3,fire=3,lightning=3)
+X,Z,Y=.5,.5,65.
+class Sandbox(Escape):
+    def build(s):
+        st=s.story; s.danger="sandbox"; W=s.W=World(); a=s.A=Actor(); C=s.sfx.append; s.ev=[]; s.T={}; s.oneT=[]; s.an=[]; s.lava=[(-1,30.)]; s.sky_ev=[]; s.hp=[(-1,10.)]; s.tn=[]; s.fallers=[]; s.puffs=[]; s.smk=INF; s.flash=[]; s.items=[(-1,None)]; s.toastq=[]
+        L=[]; 
+        for i,l in enumerate(st["lines"]):
+            w=[x for x in s.words if x["line"]==i]; L.append((w[0]["start"]-.08 if i else 0.,w))
+        E=[t for t,_ in L[1:]]+[s.dur]; n=noise(s.seed); rmax=5; s.R=int(st.get("start_radius",0)); g={}
+        def cells(r): return [(x,z) for x in range(-r-1,r+2) for z in range(-r-1,r+2) if (x*x+z*z)**.5<=r+.35+(.7*n(x*2,z*2) if r>2 else 0) and (x,z)!=(0,0)]
+        def add(x,z,on,mat="grass"):
+            if (x,z) in g and g[x,z]["off"]>on: return
+            d=(x*x+z*z)**.5; k=1 if s.R<2 else max(1,int(round(3.6-d*.6+n(x*3,z*3)))); e=dict(off=INF,burn=INF,L=[]); g[x,z]=e
+            for q in range(k): e["L"].append([(x,64-q,z),(mat if q==0 else "dirt" if q<2 else "stone"),on+.04*q])
+        def grow(r,t0,t1,mat="grass"):
+            new=[c for c in sorted(cells(r),key=lambda c:c[0]**2+c[1]**2) if c not in g or g[c]["off"]<t0]; s.R=max(s.R,r)
+            for i,(x,z) in enumerate(new):
+                t=t0+(t1-t0)*i/max(1,len(new)) if t1>t0 else t0; add(x,z,t,mat)
+                if t1>t0 and i%max(1,len(new)//14)==0: C((t,"place",-10,{}))
+        def ground(t): return [c for c,e in g.items() if min(b[2] for b in e["L"])<=t-.1 and e["off"]>t+.1 and c not in used]
+        used=set(); props=[]
+        if s.R: grow(s.R,-10,-10)
+        s.one=[(-INF,st.get("first_block","grass"))]; mode="idle"; cam=[]; sm=lambda i,k:st["lines"][i].get("params",{}).get(k)
+        def near(t,k,rmin=1.6,rmax=9): return sorted([c for c in ground(t) if rmin<=np.hypot(*c)<=rmax and not(abs(c[0])<=2 and c[1]>=2) and not(c[0]==0 and c[1]>0)],key=lambda c:(abs(c[1]-1.5)*.7+abs(abs(c[0])-2)*.6+((c[0]*7+c[1]*13+s.seed)%5)*.25))[:k]
+        for i,l in enumerate(st["lines"]):
+            t0,w=L[i]; t1=E[i]; A=l["action"]; p=l.get("params",{}); cue=next((x["start"] for x in w if re.sub(r"[^a-z']","",x["word"].lower())==str(l.get("cue","")).lower()),None); d=t1-t0; tc=cue if cue else t0+min(.55,d*.3); r=NEED.get(A,0); tc=min(tc,.45) if i==0 else tc
+            if s.R<r: grow(r,t0-.15 if i else -10,(t0+min(.7,d*.35)) if i else -10); tc=max(tc,t0+.35)
+            half=t0+d*.52; long=d>2.5; face=0.
+            if A in("talk","look"): m=p.get("mood","calm"); a.add(t0,"idle",(X,Y,Z),look=.7 if A=="look" or m=="scared" else .22,pitch=.08 if m=="happy" else 0); cam.append((t0,"close" if i%2 else "front"))
+            elif A=="cheer": a.add(t0,"idle",(X,Y,Z)); a.add(tc,"cheer",(X,Y,Z)); a.add(min(t1-.05,tc+1.5),"idle",(X,Y,Z)); cam.append((t0,"front"))
+            elif A=="break_block":
+                b=p["block"]; hit=max(t0+.55,min(tc,t1-.35)); a.add(t0,"mine",(X,Y,Z)); a.add(hit+.10,"idle",(X,Y,Z),item="b:"+b if b not in("lava",) else None,pitch=-.25); s.one.append((hit,b)); s.oneT.append(hit); s.items.append((hit+.05,b)); C((hit,"break",-5,{})); [C((q,"hit",-13,{})) for q in np.arange(t0+.05,hit,.17)]; cam+= [(t0,"fp"),(hit+.18,"close" if i%2 else "low")]
+            elif A=="grow": a.add(t0,"idle",(X,Y,Z),look=.5); grow(int(p.get("radius",min(5,s.R+2))),tc,min(t1-.15,tc+1.8),p.get("block","grass")); cam.append((t0,"wide"))
+            elif A in("tree","hut"):
+                from world_generation.islands import tree,hut
+                q=(-3,-3) if A=="tree" else (2,-3); b=tree(q[0],64,q[1],4,s.seed) if A=="tree" else hut(q[0],64,q[1]-1); K=sorted(b,key=lambda k:(k[1],k[0],k[2])); te=min(t1-.2,tc+1.3)
+                for c in {(k[0],k[2]) for k in b if k[1]<=66}: used.add(c)
+                for j,k in enumerate(K): props.append([k,b[k],tc+(te-tc)*j/len(K),q])
+                [C((x,"place",-9,{})) for x in np.linspace(tc,te,9)]; a.add(t0,"idle",(X,Y,Z),yaw=-2.3 if A=="tree" else 2.3,blend=.3); cam.append((t0,"wide" if long else "hero"))
+            elif A=="animals":
+                for j,(x,z) in enumerate(near(tc,int(p.get("count",3)))): used.add((x,z)); s.an.append(dict(kind=p.get("kind","chicken"),t=tc+j*.16,p=(x+.5,z+.5),yaw=float((x*3+z*5+s.seed)%6),off=INF,cell=(x,z))); C((tc+j*.16,"pop",-8,{}))
+                a.add(t0,"idle",(X,Y,Z),look=.5); cam+=[(t0,"hero")]+([(half,"wide")] if long else [])
+            elif A=="jackpot":
+                b=p.get("block","diamond")
+                for j,(x,z) in enumerate(near(tc,8,1.6,3.6)): used.add((x,z)); props.append([(x,65,z),b,tc+j*.09,(x,z)]); C((tc+j*.09,"pop",-9,{}))
+                a.add(t0,"idle",(X,Y,Z),look=.4); a.add(tc+.7,"cheer",(X,Y,Z)); a.add(max(tc+.9,t1-.15),"idle",(X,Y,Z)); cam+=[(t0,"hero")]+([(half,"wide")] if long else []); C((tc+.8,"toast",-13,{}))
+            elif A=="tnt":
+                for j,(x,z) in enumerate(near(tc,int(p.get("count",4)),1.6,3.8)): used.add((x,z)); tl=tc+.35+j*.12; s.fallers.append((tl-.55,tl,(x,65,z),"tnt")); s.tn.append(dict(c=(x,z),t=tl,off=INF)); C((tl,"land",-10,{}))
+                C((tc+.5,"hiss",-13,dict(dur=max(.5,t1-tc)))); a.add(t0,"idle",(X,Y,Z),look=.7); cam+=[(t0,"hero")]+([(half,"close")] if long else [])
+            elif A=="explode":
+                for j,q in enumerate(s.tn):
+                    if q["off"]<INF: continue
+                    te=tc+j*.07; q["off"]=te; s.puffs.append((te,(q["c"][0]+.5,65.6,q["c"][1]+.5)))
+                    for c,e in g.items():
+                        if np.hypot(c[0]-q["c"][0],c[1]-q["c"][1])<1.75 and e["off"]>te: e["off"]=te+.02; e["how"]="boom"
+                C((tc,"boom",-1,{})); s.flash.append(tc); a.add(t0,"idle",(X,Y,Z),look=.3); a.add(tc,"hop",(X,Y,Z),te=tc+.5); a.add(tc+.55,"idle",(X,Y,Z),look=.5); cam.append((t0,"wide"))
+            elif A=="fire":
+                rr=max([np.hypot(*c) for c in ground(tc)] or [3])
+                for c,e in g.items():
+                    if e["off"]>tc: h=np.hypot(*c); e["burn"]=min(e["burn"],tc+(rr-h)*1.25); e["off"]=min(e["off"],tc+(rr-h)*1.25+3.4+(c[0]*5+c[1]*3)%3*.4) if h>1.8 else e["off"]; e.setdefault("how","fall")
+                a.add(t0,"idle",(X,Y,Z),look=.8); cam+=[(t0,"front")]+([(half,"wide")] if long else [])
+            elif A=="collapse":
+                k=int(p.get("radius",0)); out=sorted([c for c in g if g[c]["off"]>tc and np.hypot(*c)>k+.35],key=lambda c:-np.hypot(*c)-((c[0]*3+c[1])%3)*.3)
+                for j,c in enumerate(out): g[c]["off"]=tc+max(.8,min(t1-.2-tc,2.6))*j/max(1,len(out)); g[c]["how"]="fall"
+                s.R=k; [C((x,"rumble",-9,{})) for x in np.arange(tc,tc+min(2.4,max(.6,t1-tc)),.45)]; a.add(t0,"idle",(X,Y,Z),look=.9); cam+=[(t0,"wide")]+([(half,"front")] if long else [])
+            elif A in("lava","drain"): y=dict(lava=63.1 if s.R else 62.7,drain=30.)[A]; s.lava+=[(tc,s.lava[-1][1]),(max(t1-.1,tc+1.6),y)]; a.add(t0,"idle",(X,Y,Z),pitch=-.4,look=.4); C((tc,"rumble",-7,{})); cam+=[(t0,"low_wide")]+([(half,"close")] if long else [])
+            elif A=="iron_rain":
+                for j,(x,z) in enumerate(near(tc,int(p.get("count",5)),1.6,4.2)): used.add((x,z)); tl=tc+.4+j*.19; s.fallers.append((tl-.6,tl,(x,65,z),"iron_block")); props.append([(x,65,z),"iron_block",tl,(x,z)]); C((tl,"land",-3,{}))
+                a.add(t0,"idle",(X,Y,Z),look=1.,pitch=.3); cam.append((t0,"hero"))
+            elif A in("night","day"): s.sky_ev.append((tc,A)); a.add(t0,"idle",(X,Y,Z),look=.6); cam.append((t0,"wide")); C((tc,"whoosh",-12,dict(dur=.9)))
+            elif A=="lightning":
+                q=(near(tc,1,2.2,4) or [(2,2)])[0]; s.flash.append(tc); s.bolt=(tc,q); C((tc,"boom",-7,{})); g[q]["burn"]=tc if q in g else INF; a.add(t0,"idle",(X,Y,Z),look=.5); a.add(tc,"hop",(X,Y,Z),te=tc+.4); a.add(tc+.45,"idle",(X,Y,Z),look=.7); cam.append((t0,"hero"))
+            elif A=="launch":
+                te=max(tc+1.2,t1-.12); h=float(p.get("height",13)); s.one.append((tc-.05,"slime")); s.oneT.append(tc-.05); a.add(t0,"idle",(X,Y,Z)); a.add(tc,"bounce",(X,Y,Z),(X,Y,Z),ab=(4*h,4*h),te=te); a.add(te,"idle",(X,Y,Z),look=.3); C((tc,"boing",-3,{})); C((te,"land",-6,{})); cam+=[(t0,"front"),(tc+.05,"track")]
+            elif A=="hurt": k=float(p.get("hearts",3)); s.hp.append((tc,max(.5,s.hp[-1][1]-k))); s.flash.append(-tc); C((tc,"hurt",-5,{})); a.add(t0,"idle",(X,Y,Z)); a.add(tc,"hop",(X,Y,Z),te=tc+.4); a.add(tc+.42,"idle",(X,Y,Z),look=.6); cam.append((t0,"close"))
+            elif A=="heal": s.hp.append((tc,10.)); C((tc,"pop",-8,{})); C((tc+.2,"toast",-15,{})); a.add(t0,"mine" if 0 else "eat",(X,Y,Z)); cam.append((t0,"close"))
+            elif A=="smoke": s.smk=tc; C((tc,"hiss",-10,dict(dur=max(.6,s.dur-tc)))); a.add(t0,"idle",(X,Y,Z),pitch=-.7); cam+=[(t0,"low")]+([(half,"close")] if d>1.6 else [])
+            elif A=="fall": s.one.append((tc,None)); C((tc,"break",-3,{})); C((tc+.1,"whoosh",-6,dict(dur=1.2))); a.add(t0,"idle",(X,Y,Z),pitch=-.5); a.add(tc,"drop",(X,Y,Z),te=INF); cam+=[(t0,"front"),(tc+.05,"above")]
+            if l.get("toast"): s.toastq.append((l["toast"],tc+.15))
+        a.done(s.dur+1)
+        # ---- write the world
+        for (x,z),e in g.items():
+            for pos,nm,on in e["L"]:
+                if on<e["off"]: W.put("isle",pos,nm,on=on,off=e["off"]+.04*(64-pos[1]),how=e.get("how","fall"),burn=e["burn"] if pos[1]==64 else INF)
+        gone=lambda c:g[c]["off"] if c in g else INF
+        for pos,nm,on,c in props:
+            if on<gone(c): W.put("prop",pos,nm,on=on,off=gone(c),how=g[c].get("how","fall") if c in g else "fall",burn=g[c]["burn"]+.4 if c in g and nm in("log","leaves","planks") else INF)
+        for q in s.tn:
+            if q["t"]<gone(q["c"]): W.put("prop",(q["c"][0],65,q["c"][1]),"tnt",on=q["t"],off=min(q["off"],gone(q["c"])),how="boom" if q["off"]<=gone(q["c"]) else "fall")
+        for q in s.an: q["off"]=gone(q["cell"])
+        for (t,b),(u,_) in zip(s.one,s.one[1:]+[(INF,None)]):
+            if b: W.put("one",(0,64,0),"water" if b=="water" else b,on=t,off=u,how="gone")
+        W.index(); s.fol=[(x,65,z,("tallgrass","tallgrass","poppy","dandelion","cornflower")[(x*3+z*7+s.seed)%5]) for (x,z),e in g.items() if e["L"][0][1]=="grass" and n(x*5,z*5)>.02 and (x,z) not in used and np.hypot(x,z)>1.5]
+        # ---- cameras: preset per action, scaled to the island, never the same preset twice in a row
+        c=s.cam=Cameras(a,W.solid); last=None; rad=lambda t:max([np.hypot(*q) for q,e in g.items() if min(b[2] for b in e["L"])<=t+1 and e["off"]>t] or [1.])
+        ALT=dict(close="front",front="low",wide="orbit",hero="front",low="close")
+        for j,(t,k) in enumerate(sorted(cam)):
+            nx=sorted(cam)[j+1][0] if j+1<len(cam) else s.dur
+            if nx-t<.35: continue
+            if k==last: k=ALT.get(k,k)
+            last=k; R_=rad(t); sg=1 if (j+s.seed)%2 else -1; D=max(6.5,R_*2.1+4.2); S=c.shot
+            if k=="fp": S(t,"mining","first_person",(0,1.62,.02),(0,-.3,.36),fov=72,follow=1)
+            elif k=="close": S(t,"reaction","close",(sg*.7,1.8,2.5),(-sg*.1,1.12,0),(sg*.55,1.7,2.1),fov=50,follow=1)
+            elif k=="front": S(t,"facing the player","front",(sg*1.1,2.1,3.8),(-sg*.1,1.0,0),(sg*.9,1.8,3.2),fov=56,follow=1,look=1)
+            elif k=="low": S(t,"low angle","low",(sg*1.5,.9,3.0),(0,.95,0),(sg*1.2,.75,2.6),fov=58,follow=1)
+            elif k=="hero": S(t,"player and surroundings","front",(sg*2.2,69.4,D+.6),(.5,64.9,.4),(sg*1.4,68.6,D-.4),fov=50)
+            elif k=="wide": S(t,"the whole island","wide",(.5+sg*D*1.0,65+D*.72,.5+D*.95),(.5,63.7,.5),(.5+sg*D*.85,65+D*.62,.5+D*.85),fov=50)
+            elif k=="orbit": S(t,"orbit","orbit",(.5+sg*D*1.15,65+D*.5,.5+D*.5),(.5,64.0,.5),(.5+sg*D*.55,65+D*.5,.5+D*1.1),fov=50)
+            elif k=="low_wide": S(t,"danger below","wide",(.5+sg*D*1.05,65+D*.42,.5+D*.9),(.5,60.5,.5),(.5+sg*D*.95,65+D*.36,.5+D*.85),fov=56)
+            elif k=="track": S(t,"launched","tracking",(sg*4.2,1.4,6.6),(0,1.0,0),(sg*3.4,1.8,5.8),fov=58,follow=1)
+            elif k=="above": S(t,"falling away","above",(sg*1.4,4.6,-1.8),(0,-1.6,.6),(sg*1.2,6.5,-1.4),fov=62,follow=1)
+        c.done(s.dur+.5); a_=st.get("countdown") or {}; s.cd=(L[int(a_.get("from_line",0))][0],E[int(a_.get("to_line",len(L)-1))],int(a_["n"])) if a_.get("n") else None
+        if s.cd: [C((s.cd[0]+(s.cd[1]-s.cd[0])*q/s.cd[2],"tick" if q<s.cd[2]-3 else "tock",-10,{})) for q in range(1,s.cd[2])]
+        s.labels=[(L[i][0],l["label"]) for i,l in enumerate(st["lines"]) if l.get("label")]; C((0,"impact",-9,{})); bad={"tnt","fire","collapse","lava","iron_rain","lightning","fall","explode"}; s.music=[]; m0=None
+        for (t,_),l,e in zip(L,st["lines"],E):
+            m="panic" if l["action"] in bad else "resolve" if l["action"] in("cheer","jackpot","heal","drain","day") else "suspense" if l["action"] in("smoke","night","talk") and t>s.dur*.35 else "adventure"
+            if s.music and s.music[-1][0]==m: s.music[-1]=(m,s.music[-1][1],e)
+            else: s.music.append((m,t,e))
+        s.L,s.E=L,E
+    def fxs(s):
+        s.b=s.W.debris()
+        for t in s.oneT: s.b.append(Burst(t,(.5,65.05,.5),18,speed=(.8,2.8),life=(.35,.7),size=(.07,.13),colors=[(.5,.5,.5,1),(.55,.4,.27,1),(.65,.6,.5,1)],gravity=-13,up_bias=.8,seed=int(t*99),box=.4,fade=False))
+        for i,(t,p) in enumerate(s.puffs): s.b.append(Burst(t,p,30,speed=(2,8),life=(.5,1.15),size=(.9,2.2),colors=[(1,1,1,1),(.86,.86,.86,1),(.62,.62,.62,1)],gravity=1,drag=3.6,grow=.35,seed=90+i,fade=False))
+        for i,(a,b,p,n) in enumerate(s.fallers): s.b.append(Burst(b,(p[0]+.5,65.1,p[2]+.5),16,speed=(1,3),life=(.3,.6),size=(.07,.14),colors=[(.45,.63,.25,1),(.5,.36,.25,1)],gravity=-12,up_bias=.6,seed=200+i,fade=False))
+    def lava_y(s,t): return float(np.interp(t,[q[0] for q in s.lava],[q[1] for q in s.lava]))
+    def sky_at(s,t):
+        k=0.
+        for a,m in s.sky_ev: u=np.clip((t-a)/1.1,0,1); k=k*(1-u)+(1. if m=="night" else 0.)*u
+        if s.look is TIMES["night"]: k=1.-k if s.sky_ev else 1.
+        A,B=(s.look if s.look is not TIMES["night"] else TIMES["day"]),TIMES["night"]; mix=lambda x,y:tuple(np.array(x)*(1-k)+np.array(y)*k) if isinstance(x,tuple) else x*(1-k)+y*k
+        sk={q:mix(A["sky"][q],B["sky"][q]) for q in A["sky"]}; sk["sun_dir"]=A["sky"]["sun_dir"]; return sk,{q:mix(A["fog"][q],B["fog"][q]) for q in A["fog"]},mix(A["light"],B["light"])
+    def frame(s,r,t):
+        c=s.cam.at(t); P,yaw,p,it,kind=s.A.at(t); W=s.W; E_=np.array(c["eye"]); d=W.falling(t); tr=[]; fl=[q for q in W.flames(t) if np.linalg.norm(np.array(q)+.5-E_)>1.6]; fx=[cross(*q,t=t) for q in s.fol if W.solid((q[0],64,q[2]),t) and not any(e[5]<t for e in W.ix.get((q[0],64,q[2]),()))]+[fire(*q) for q in fl]; fp=c["kind"]=="first_person"
+        if fp:
+            e,g=E_,np.array(c["target"]); f=(g-e)/np.linalg.norm(g-e); rt=np.cross(f,[0,0,1.]); rt=-rt/np.linalg.norm(rt) if np.linalg.norm(rt)>.1 else np.array([1.,0,0]); rt=np.array([-1.,0,0]); up=np.cross(rt,f); h=p.get("use",.3); m=np.eye(4,dtype=np.float32); m[:3,0],m[:3,1],m[:3,2]=rt,up,-f; m[:3,3]=e+f*(.62+.16*h)+rt*(.24-.12*h)+up*(-.36+.10*h)
+            m=m@rot_x(-1.05-.45*h)@rot_y(.25)@rot_z(.18); d.append(box_vertices((.13,.42,.13),["p_arm","p_arm","p_hand","p_armt","p_arm","p_arm"],matrix=m)); H=[x for x in s.oneT if x>t]
+            if H and H[0]-t<.5: d.append(box_vertices((1.006,)*3,"crack%d"%min(3,int((.5-(H[0]-t))*8)),offset=(.5,64.5,.5)))
+        hurt=any(-q<=t<-q+.35 for q in s.flash if q<0)
+        if not fp: d.append(player(P,yaw,p,item=it,flash=.45 if hurt else 0))
+        for q in s.an:
+            if q["t"]<=t<q["off"]+1.5:
+                u=t-q["t"]; hop=.9*np.exp(-u*1.2)*abs(np.sin(u*7)); y=65+hop-(10*(t-q["off"])**2 if t>q["off"] else 0); wob=.22*np.sin(u*1.3+q["yaw"]); d.append(animal(q["kind"],(q["p"][0]+wob,y,q["p"][1]),q["yaw"]+.5*np.sin(u*.8),t+q["yaw"],walk=1. if hop>.1 or t>q["off"] else abs(np.cos(u*1.3+q["yaw"]))*.6))
+        for a,b,q,n in s.fallers:
+            if a<=t<b: y=65+11*(1-((t-a)/(b-a))**2); d.append(box_vertices((.98,)*3,tx.block_faces(n),offset=(q[0]+.5,y+.5,q[2]+.5)))
+        for q in s.tn:
+            if q["t"]<t<min(q["off"],s.W.ix.get((q["c"][0],65,q["c"][1]),[[0,0,0,0]])[0][3]) and int((t-q["t"])*(3+(4 if q["off"]-t<1.2 else 0)))%2: d.append(box_vertices((1.01,)*3,"tnt_side",offset=(q["c"][0]+.5,65.5,q["c"][1]+.5),flash=.7))
+        b=getattr(s,"bolt",None)
+        if b and b[0]<=t<b[0]+.28 and int((t-b[0])*25)%3!=2:
+            rr=np.random.default_rng(int(t*25)); x,z=b[1][0]+.5,b[1][1]+.5
+            for k in range(14): nx,nz=x+rr.uniform(-1,1)*.9,z+rr.uniform(-1,1)*.4; fx.append(box_vertices((.22,2.3,.22),"cloudw",offset=((x+nx)/2,66+k*2.1,(z+nz)/2),emissive=1.)); x,z=nx,nz
+        ly=s.lava_y(t); st=W.meshes(r,t); r.set_static("lavap",np.concatenate([quad((x,ly,z),(x+4,ly,z),(x+4,ly,z+4),(x,ly,z+4),"lava") for x in range(-60,60,4) for z in range(-60,60,4)])) if ly>31 else None
+        if ly>31: st.append("lavap")
+        o=[]; q=np.random.default_rng(5)
+        for i,(x,y,z) in enumerate(fl[:60]):
+            h=np.random.default_rng(i*17+int(z)*5+300)
+            for j in range(2): ph=(t*h.uniform(.35,.6)+h.random())%1; g=h.choice([.13,.2,.29]); o.append((x+h.random()+ph*.4,y+1+ph*3,z+h.random(),h.uniform(.2,.34)*(1-.5*ph),g,g,g,.92))
+        if t>s.smk:
+            for i in range(26): ph=(t*q.uniform(.5,.9)+q.random())%1; g=q.choice([.18,.3,.42]); a=q.random()*6.28; o.append((.5+.75*np.cos(a),64.9+ph*2.,.5+.75*np.sin(a),q.uniform(.12,.26)*(1-.4*ph),g,g,g,.9))
+        if ly>31:
+            for i in range(70): ph=(t*q.uniform(.5,.9)+q.random())%1; hh=q.uniform(1,3.2); o.append((q.uniform(-16,17),ly+hh*4*ph*(1-ph),q.uniform(-16,17),.17,1.,.6,.15,1.))
+        pa=np.array(o,np.float32).reshape(-1,8); g=gather(s.b,t,False); pa=pa if g is None else np.concatenate([pa,g]); pa=pa[np.linalg.norm(pa[:,:3]-E_,axis=1)>1.6]; post=dict(POST)
+        for q in s.flash:
+            if q>0 and q<=t<q+.16: post["white_flash"]=.6*(1-(t-q)/.16)
+        sk,fg,li=s.sky_at(t)
+        if P[1]>=65 and P[1]<72: tr.append(shadow(P[0],65,P[2],.42,.3*(1-min(.9,(P[1]-65)/4))))
+        return dict(t=t,camera=c,sky=sk,fog=fg,sky_light=li,static=st,static_trans=["clouds"],dynamic=np.concatenate(d) if d else None,fx=np.concatenate(fx) if fx else None,trans=np.concatenate(tr) if tr else None,particles=pa,focus=np.array([.5,64,.5]),shadow_r=22,flash_col=(1,.15,.15) if hurt else (1,1,1),lava_y=ly if ly>31 else -900,fire=(.5,63,2.5,1.) if ly>52 else (.5,66,.5,.7 if fl else 0.),post=post)
+    def ui(s,t):
+        cur=[b for a,b in s.items if a<=t][-1]; hp=[h for a,h in s.hp if a<=t][-1]; n=None; lab=[x for a,x in s.labels if a<=t]
+        if s.cd and s.cd[0]<=t<s.cd[1]: k=(t-s.cd[0])/(s.cd[1]-s.cd[0])*s.cd[2]; n=(s.cd[2]-int(k),(k-int(k))*(s.cd[1]-s.cd[0])/s.cd[2])
+        elif lab: a=[x for x,_ in s.labels if x<=t][-1]; n=(lab[-1],t-a)
+        q=[(x,a) for x,a in s.toastq if a<=t]; q=q[-1] if q else ("",INF); have=[]
+        for a,b in s.items:
+            if a<=t and b and b not in("lava","glass") and b not in[x for x,_ in have]: have.insert(0,(b,1))
+        return dict(items=have[:8],hearts=hp,count=n,toast=("diamond","Advancement Made!",q[0],q[1]),crosshair=s.cam.at(t)["kind"]=="first_person",low=hp<=3)

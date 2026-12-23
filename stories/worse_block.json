@@ -1,0 +1,12 @@
+{"title":"Every Block I Break Makes It WORSE","time":"sunset","start_radius":4,"first_block":"grass","description":"I had one rule: stop digging. I did not stop digging.","lines":[
+{"text":"Every block I break makes this island worse!","action":"lightning","cue":"worse"},
+{"text":"One more can't hurt. Coal. See? Totally fine.","action":"break_block","params":{"block":"coal"},"cue":"coal"},
+{"text":"Pigs! Three free pigs. I love this game.","action":"animals","params":{"kind":"pig","count":3},"cue":"pigs"},
+{"text":"Then TNT falls out of the sky.","action":"tnt","params":{"count":4},"cue":"falls"},
+{"text":"I stopped loving this game.","action":"talk","params":{"mood":"scared"}},
+{"text":"BOOM! There goes half my island!","action":"explode","cue":"boom"},
+{"text":"I should stop. Gold! Okay, I'm not stopping.","action":"break_block","params":{"block":"gold"},"cue":"gold"},
+{"text":"Now what's left is on fire. Great. Perfect.","action":"fire","cue":"fire"},
+{"text":"And the edges are dropping. I've got one block left!","action":"collapse","params":{"radius":0},"cue":"dropping"},
+{"text":"Do not break it. Do not break it.","action":"look"},
+{"text":"I broke it.","action":"fall","cue":"broke"}]}

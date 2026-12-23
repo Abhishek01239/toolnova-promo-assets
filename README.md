@@ -1,0 +1,50 @@
+# One Block Shorts Studio
+Type a concept, press Generate, get a finished 1080×1920 Short with gameplay, voice, captions and sound.
+
+This is a **Minecraft-inspired** engine, not Minecraft. Textures, player and sounds are original and made by code. Not affiliated with Mojang or Microsoft.
+
+## Start
+```bash
+bash scripts/setup.sh    # once, on Ubuntu/Debian or Windows with WSL
+bash scripts/start.sh    # then open http://127.0.0.1:8000
+```
+Without the dashboard: `python3 backend/pipeline.py "One Block but everything explodes in 5 seconds"` (add `--draft` for a fast preview).
+
+No GPU is needed. A full Short takes about 5 minutes on 2 CPU cores.
+
+## Two ways to make a Short
+**1. Written story (best, used by the daily task).** 8 to 16 beats, each with a spoken line and one action, in any order.
+```bash
+python3 backend/story/schema.py                      # list the actions and blocks
+python3 backend/story/schema.py stories/my.json      # check a story before rendering
+python3 backend/pipeline.py "my title" --story stories/my.json
+```
+The checker refuses weak openings, banned words, reused titles and stories with the same order of events as the last 30. See `stories/` for examples.
+
+**2. Dashboard.** Type a concept. It uses one ready-made plot, "escape the island", with fire, a collapsing island or TNT.
+
+## How a Short is made
+Each step reads and writes `output/<id>/job.json`. The steps are ordinary code, not AI models, so there are no API costs.
+
+| Step | File |
+|---|---|
+| Creative director, scriptwriter | `backend/agents/writers.py` |
+| Voice (your file → ElevenLabs key → free local) and word timing | `backend/audio/voice.py` |
+| Islands, trees, hut, plants (FastNoiseLite) | `backend/world_generation/islands.py` |
+| Timed gameplay events | `backend/gameplay/` |
+| Player animation and blending | `backend/character/actor.py` |
+| Shots and blocked-view repair | `backend/camera/director.py` |
+| Shaders, shadows, textures, fire | `backend/graphics/blocks.py` |
+| HUD, countdown, captions | `backend/subtitles/interface.py` |
+| Sound | `backend/audio/sound.py` |
+| Timeline, final MP4 | `backend/video_editor/timeline.py` |
+| Quality checks | `backend/quality_control/checks.py` |
+
+Tests: `python3 -m pytest tests`
+
+## Not included
+- Godot: the existing Python/OpenGL engine is used, because it renders without a GPU.
+- Real Minecraft Java footage: needs your own licensed game.
+- The ElevenLabs API route is written but has not been tested with a real key.
+
+Font: Monocraft (SIL Open Font License, `backend/assets/`). Voice: Kokoro (Apache-2.0).

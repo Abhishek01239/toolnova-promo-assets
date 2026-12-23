@@ -1,0 +1,13 @@
+{"title":"10 Blocks. One Of Them Is Cursed","time":"day","start_radius":0,"first_block":"grass","description":"Ten blocks, one curse, and a chicken I trusted.","lines":[
+{"text":"I get ten blocks. One of them is cursed!","action":"break_block","params":{"block":"stone"},"label":"BLOCK 1"},
+{"text":"Block two. More land. Love that.","action":"grow","params":{"radius":3},"label":"BLOCK 2","cue":"land"},
+{"text":"Block three. Chickens? I asked for zero chickens.","action":"animals","params":{"kind":"chicken","count":4},"label":"BLOCK 3","cue":"chickens"},
+{"text":"Block four, a whole tree! Okay, I'm basically rich.","action":"tree","label":"BLOCK 4","cue":"tree"},
+{"text":"Block five. Diamonds! Eight of them!","action":"jackpot","params":{"block":"diamond"},"label":"BLOCK 5","cue":"diamonds","toast":"Too Lucky"},
+{"text":"Block six. Why did it just get dark?","action":"night","label":"BLOCK 6","cue":"dark"},
+{"text":"Block seven. It's raining iron! Who throws iron?","action":"iron_rain","params":{"count":6},"label":"BLOCK 7","cue":"raining"},
+{"text":"Ow! Right on my head.","action":"hurt","params":{"hearts":6},"cue":"ow"},
+{"text":"Block eight. Lava. Rising lava. That's the curse!","action":"lava","label":"BLOCK 8","cue":"rising"},
+{"text":"Block nine, please be good. Slime! It shoots me over everything!","action":"launch","params":{"height":14},"label":"BLOCK 9","cue":"shoots"},
+{"text":"The lava's gone. I actually did it.","action":"drain","cue":"gone"},
+{"text":"Wait. That was nine. This is block ten.","action":"smoke","label":"BLOCK 10","cue":"this"}]}
