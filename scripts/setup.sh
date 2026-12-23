@@ -6,4 +6,5 @@ $S apt-get update -qq; $S apt-get install -y -qq ffmpeg libegl1 libegl-mesa0 lib
 python3 -m pip install -r requirements.txt
 mkdir -p models; B=https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0
 for f in kokoro-v1.0.onnx voices-v1.0.bin; do [ -s models/$f ] || curl -fL -o models/$f $B/$f; done
-(cd frontend && npm install && npm run build); echo "Ready. Start with: bash scripts/start.sh"
+[ -n "${NO_DASHBOARD:-}" ] || (cd frontend && npm install && npm run build)
+echo "Ready. Dashboard: bash scripts/start.sh"
