@@ -18,7 +18,7 @@ uniform vec3 zen,mid,hor,sund,sunc; uniform float disc,stars;
 vec3 skycol(vec3 d){ float h=max(d.y,0.0); vec3 c=mix(hor,mid,smoothstep(0.0,0.16,h)); c=mix(c,zen,smoothstep(0.12,0.62,h)); return c; }
 """
 COMMON="""#version 330
-uniform sampler2DArray tex; uniform vec3 cam; uniform sampler2DShadow shad; uniform mat4 lvp; uniform vec3 amb; uniform vec2 fog; uniform float time;
+uniform sampler2DArray tex; uniform vec3 cam; uniform sampler2DShadow shad; uniform mat4 lvp; uniform vec3 amb; uniform vec2 fog; uniform float time,lavay,lavak;
 """+SKYF+"""
 float shadow(vec3 p,vec3 n){ vec3 s=(lvp*vec4(p+n*0.045,1.0)).xyz*0.5+0.5; if(any(lessThan(s,vec3(0.002)))||any(greaterThan(s,vec3(0.998)))) return 1.0;
   float e=1.0/float(textureSize(shad,0).x),r=0.0; for(int i=0;i<9;i++) r+=texture(shad,vec3(s.xy+vec2(float(i%3)-1.0,float(i/3)-1.0)*e*0.9,s.z-0.0006)); return r/9.0; }
@@ -42,7 +42,7 @@ void main(){ vec4 t=texture(tex,vec3(vuv,vl)); if(t.a<cut) discard; vec3 al=pow(
   float sk=vli.y*vli.y*0.92+0.08; float bl=clamp(vli.z,0.0,1.0); bl=bl*bl*1.25;
   vec3 bounce=vec3(0.10,0.09,0.06)*(1.0-abs(n.y))*vli.y;
   vec3 L=(amb*sk*fa+bounce)*vli.x+sunc*(nl*0.80+0.20*step(0.001,nl))*s*mix(vli.x,1.0,0.55)+vec3(1.30,0.82,0.44)*bl*mix(vli.x,1.0,0.5)*mix(fa,1.0,0.5);
-  o=vec4(fogged(al*L,wp),1.0); }"""
+  float lg=exp(-max(wp.y-lavay,0.0)/4.5)*lavak; L+=vec3(1.35,0.52,0.14)*lg*(q.y*(n.y<0.0?1.3:0.10)+(q.x+q.z)*0.75); vec3 c=al*L; if(wp.y<lavay) c=vec3(1.0,0.35,0.05); o=vec4(fogged(c,wp),1.0); }"""
 DFS="""#version 330
 uniform sampler2DArray tex; in vec2 vuv; flat in float vl; void main(){ if(texture(tex,vec3(vuv,vl)).a<0.4) discard; }"""
 FUL="#version 330\nin vec2 p; out vec2 v; void main(){ v=p*0.5+0.5; gl_Position=vec4(p,1.0,1.0); }"
@@ -55,10 +55,12 @@ CVS="#version 330\nuniform mat4 vp; uniform vec3 off; in vec3 p; in float s; out
 CFS="#version 330\n"+SKYF+"uniform vec3 cam; uniform vec3 cc; in vec3 wp; in float sh; out vec4 o; void main(){ float d=length(wp.xz-cam.xz); vec3 v=normalize(wp-cam); float f=smoothstep(260.0,980.0,d); o=vec4(mix(cc*sh,skycol(v),f*0.9),0.93); }"
 WVS="#version 330\nuniform mat4 vp; in vec3 p; in vec3 n; in float sk; out vec3 wp,vn; out float vs; void main(){ wp=p; vn=n; vs=sk; gl_Position=vp*vec4(p,1.0); }"
 WFS=COMMON+"""
-uniform sampler2D depth,scene; uniform mat4 ivp; uniform vec2 res; uniform vec3 deep,shallow; uniform float under; in vec3 wp,vn; in float vs; out vec4 o;
+uniform sampler2D depth,scene; uniform mat4 ivp; uniform vec2 res; uniform vec3 deep,shallow; uniform float under,lava; in vec3 wp,vn; in float vs; out vec4 o;
 float h2(vec2 p){ p=mod(p,4096.0); vec3 q=fract(vec3(p.xyx)*0.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float vn2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }
-void main(){ vec3 n=normalize(vn); vec2 c=abs(n.y)>0.5?wp.xz:vec2(wp.x+wp.z,wp.y*0.9+time*2.6*1.0); float fall=abs(n.y)>0.5?0.0:1.0; float dist=length(wp-cam);
+void main(){ if(lava>0.5){ float D=length(wp-cam); vec2 p=floor(wp.xz*16.0)/16.0; float tt=floor(time*8.0)/8.0; float a=vn2(p*0.85+vec2(tt*0.22,tt*0.10)),b=vn2(p*2.1-vec2(tt*0.18,-tt*0.24)+9.0),g=vn2(p*0.23+tt*0.05+30.0); float v=a*0.46+b*0.30+g*0.24+(h2(floor(wp.xz*16.0))-0.5)*0.07; v=mix(v,0.52+(g-0.5)*0.25,clamp(D/110.0,0.0,0.85)); v=floor(clamp((v-0.24)/0.50,0.0,0.999)*7.0)/6.0;
+    vec3 k=mix(vec3(0.42,0.055,0.006),vec3(0.80,0.17,0.014),smoothstep(0.0,0.40,v)); k=mix(k,vec3(1.02,0.40,0.040),smoothstep(0.35,0.70,v)); k=mix(k,vec3(1.18,0.66,0.13),smoothstep(0.78,1.0,v)); o=vec4(fogged(k,wp),1.0); return; }
+  vec3 n=normalize(vn); vec2 c=abs(n.y)>0.5?wp.xz:vec2(wp.x+wp.z,wp.y*0.9+time*2.6*1.0); float fall=abs(n.y)>0.5?0.0:1.0; float dist=length(wp-cam);
   vec2 px=floor(c*16.0)/16.0; float t=floor(time*7.0)/7.0; vec2 st=fall>0.5?vec2(5.0,0.8):vec2(0.75,3.6);
   float a=vn2(px*st+vec2(t*0.42,t*0.23)); float b=vn2(px*st*2.3-vec2(t*0.35,-t*0.31)+17.0); float w=a*0.6+b*0.4; float grain=h2(floor(c*16.0))-0.5; float blk=h2(floor(c+0.001)+3.0)-0.5;
   float lod=clamp(dist/60.0,0.0,1.0); float v=mix((w-0.5)*1.15+grain*0.10,0.0,lod*0.72)+blk*0.13*(1.0-lod*0.35)+(vn2(wp.xz*0.05+t*0.02)-0.5)*0.16*(1.0-fall);
@@ -127,14 +129,14 @@ class Renderer:
                 else: p[n].value=v
     def draw(s,sc,cam,t=0.,dyn=None,parts=None):
         """sc: static=mesh plants water clouds preset focus radius; cam: eye target fov roll"""
-        c=s.c; pr=PRESETS[sc.get("preset","day")]; sun=np.array(pr["sun"],float); sun/=np.linalg.norm(sun); eye=np.array(cam["eye"],float); D=s.mesh(dyn) if dyn is not None and len(dyn) else None
+        c=s.c; pr=sc.get("preset","day"); pr=pr if isinstance(pr,dict) else PRESETS[pr]; sun=np.array(pr["sun"],float); sun/=np.linalg.norm(sun); eye=np.array(cam["eye"],float); D=s.mesh(dyn) if dyn is not None and len(dyn) else None
         r=sc.get("radius",44); fo=np.array(sc["focus"],float); lv=look(fo+sun*150,fo); g=2*r/s.sr; o=lv[:3,3]; lv[0,3]=np.round(o[0]/g)*g; lv[1,3]=np.round(o[1]/g)*g; om=np.eye(4); om[0,0]=om[1,1]=1/r; om[2,2]=-2/320.; om[2,3]=-1.0; lvp=om@lv
         s.sf.use(); s.sf.clear(depth=1.); c.enable_only(M.DEPTH_TEST); s.tex.use(0)
         for p in(s.d,s.pd): s.u(p,lvp=lvp,vp=lvp,depthonly=1.,tex=0,time=t)
         for m in [sc["mesh"]]+([D] if D else []): m[2].render()
         if sc.get("plants"): sc["plants"][2].render(instances=sc["plants"][3])
         V=look(eye,cam["target"],cam.get("roll",0)); vp=persp(cam.get("fov",45),s.w/s.h,.08,1600)@V; iv=np.linalg.inv(vp); under=1. if sc.get("sea") is not None and eye[1]<sc["sea"] else 0.
-        fog=pr["fog"] if not under else (0,34); K=dict(vp=vp,ivp=iv,lvp=lvp,cam=eye,time=float(t),sund=sun,sunc=pr["sunc"],amb=pr["amb"],zen=pr["zen"],mid=pr["mid"],hor=pr["hor"],fog=fog,disc=pr["disc"],stars=1. if sc.get("preset")=="night" else 0.,tex=0,shad=1,cut=.4,depthonly=0.,res=(s.w,s.h),deep=sc.get("deep",(.030,.105,.50)),shallow=sc.get("shallow",(.085,.27,.70)),under=under)
+        fog=pr["fog"] if not under else (0,34); K=dict(vp=vp,ivp=iv,lvp=lvp,cam=eye,time=float(t),sund=sun,sunc=pr["sunc"],amb=pr["amb"],zen=pr["zen"],mid=pr["mid"],hor=pr["hor"],fog=fog,disc=pr["disc"],stars=pr.get("stars",1. if sc.get("preset")=="night" else 0.),lavay=sc.get("lavay",-999.),lavak=sc.get("lavak",0.),tex=0,shad=1,cut=.4,depthonly=0.,res=(s.w,s.h),deep=sc.get("deep",(.030,.105,.50)),shallow=sc.get("shallow",(.085,.27,.70)),under=under)
         if under: w=np.array(K["deep"])*1.0; K.update(zen=tuple(w*1.5),mid=tuple(w*1.25),hor=tuple(w*1.05),disc=0.,amb=(.30,.46,.72),sunc=(.42,.55,.62))
         for p in(s.p,s.pp,s.sk,s.cl,s.wa,s.bb,s.po): s.u(p,**K)
         s.ms.use(); s.ms.clear(0,0,0,1,depth=1.); s.sd.use(1); c.disable(M.DEPTH_TEST); s.full[s.sk].render(vertices=3); c.enable(M.DEPTH_TEST)
@@ -144,7 +146,8 @@ class Renderer:
         for m in [sc["mesh"]]+([D] if D else []): m[1].render()
         if sc.get("plants"): sc["plants"][1].render(instances=sc["plants"][3])
         c.copy_framebuffer(s.f,s.ms); s.dt.use(2); s.ct.use(3); c.enable(M.BLEND); c.blend_func=M.SRC_ALPHA,M.ONE_MINUS_SRC_ALPHA; s.ms.use()
-        if sc.get("water"): s.u(s.wa,depth=2,scene=3); sc["water"][1].render()
+        if sc.get("water"): s.u(s.wa,depth=2,scene=3,lava=0.); sc["water"][1].render()
+        if sc.get("lavamesh") and sc.get("lavak",0)>0: s.u(s.wa,depth=2,scene=3,lava=1.); sc["lavamesh"][1].render()
         if parts is not None and len(parts):
             s.ms.depth_mask=False; s.u(s.bb,R=V[0,:3],U=V[1,:3]); b=c.buffer(np.ascontiguousarray(parts,"f4").tobytes()); va=c.vertex_array(s.bb,[(s.corner,"2f","q"),(b,"4f 4f/i","ip","ic")]); va.render(instances=len(parts)); va.release(); b.release(); s.ms.depth_mask=True
         c.disable(M.BLEND|M.DEPTH_TEST); c.copy_framebuffer(s.f2,s.ms)

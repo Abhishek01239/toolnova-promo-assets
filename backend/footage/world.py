@@ -8,7 +8,7 @@ reg("grass","grass_side","grass_top","dirt",tint=1); reg("path","path_side","pat
 for n in "dirt stone andesite cobble mossy stonebrick brick sand sandstone gravel clay oak spruce birch dark iron gold diamond obsidian coal_ore iron_ore gold_ore diamond_ore".split(): reg(n,n)
 for n in "oak spruce dark palm birch".split(): reg(n+"_log",n+"_log",n+"_top")
 for n in "oak birch spruce dark palm".split(): reg(n+"_leaves",n+"_leaves",kind=CUT,tint=2)
-reg("bush","bush",kind=CUT,tint=2); reg("glass","glass",kind=CUT); reg("lava","lava",kind=OP,glow=15); reg("hay","hay","hay_top"); reg("lanternblk","lantern",glow=15)
+reg("tnt","tnt_side","tnt_top"); reg("slime","slime"); reg("char","char"); reg("bush","bush",kind=CUT,tint=2); reg("glass","glass",kind=CUT); reg("lava","lava",kind=OP,glow=15); reg("hay","hay","hay_top"); reg("lanternblk","lantern",glow=15)
 for n in "red white blue yellow teal green brown orange".split(): reg("w_"+n,"w_"+n)
 TEX=np.array(TEX); KIND=np.array(KIND); GLOW=np.array(GLOW); TINT=np.array(TINT)
 #        normal      top-left   right      down       texture slot

@@ -12,12 +12,12 @@ from graphics.blocks import *
 from engine.anim import Burst,gather
 from engine.geometry import box_vertices
 BLOCKS="dirt grass stone cobble planks log sand gravel coal iron_ore gold_ore diamond_ore gold iron_block diamond obsidian slime leaves glass tnt lava".split()
-ACTIONS=dict(talk="stand and talk (mood: calm|scared|happy)",look="look around",cheer="jump for joy",break_block="mine the one block (params.block = what appears)",grow="island grows to params.radius 2-5",tree="an oak tree grows",hut="a small plank hut builds itself",animals="params.kind chicken|pig|sheep, params.count 1-5",jackpot="a ring of params.block (default diamond) appears",tnt="params.count 1-6 lit TNT blocks drop in",explode="all TNT explodes and tears holes",fire="fire spreads inward from the edge",collapse="the outer island falls away down to params.radius",lava="lava rises from below, up to just under the island",drain="the lava sinks away",iron_rain="heavy iron blocks crash down (params.count 2-8)",night="day turns to night",day="night turns to day",lightning="lightning strikes the island",launch="a slime block shoots the player high up and back",hurt="player takes damage (params.hearts lost)",heal="player eats and heals",smoke="the one block starts smoking (cliffhanger)",fall="the last block vanishes and the player falls (last beat only)")
+ACTIONS=dict(talk="stand and talk (mood: calm|scared|happy)",look="look around",cheer="jump for joy",break_block="mine the one block (params.block = what appears)",grow="island grows to params.radius 2-5",tree="an oak tree grows",hut="a small plank hut builds itself",animals="params.kind chicken|pig|sheep, params.count 1-5",jackpot="a ring of params.block (default diamond) appears",tnt="params.count 1-6 lit TNT blocks drop in",explode="all TNT explodes and tears holes",fire="fire spreads inward from the edge",collapse="the outer island falls away down to params.radius",lava="lava rises from below, up to just under the island (params.to 50-62 = stop lower, the island top is 65)",drain="the lava sinks away",iron_rain="heavy iron blocks crash down (params.count 2-8)",night="day turns to night",day="night turns to day",lightning="lightning strikes the island",launch="a slime block shoots the player high up and back",hurt="player takes damage (params.hearts lost)",heal="player eats and heals",smoke="the one block starts smoking (cliffhanger)",fall="the last block vanishes and the player falls (last beat only)")
 NEED=dict(tree=4,hut=4,animals=3,jackpot=3,tnt=3,iron_rain=3,fire=3,lightning=3)
 X,Z,Y=.5,.5,65.
 class Sandbox(Escape):
     def build(s):
-        st=s.story; s.danger="sandbox"; W=s.W=World(); a=s.A=Actor(); C=s.sfx.append; s.ev=[]; s.T={}; s.oneT=[]; s.an=[]; s.lava=[(-1,30.)]; s.sky_ev=[]; s.hp=[(-1,10.)]; s.tn=[]; s.fallers=[]; s.puffs=[]; s.smk=INF; s.flash=[]; s.items=[(-1,None)]; s.toastq=[]
+        st=s.story; s.danger="sandbox"; W=s.W=World(); a=s.A=Actor(); C=s.sfx.append; s.ev=[]; s.T={}; s.oneT=[]; s.an=[]; s.lava=[(-1,48. if st["lines"][0]["action"]=="lava" else 30.)]; s.sky_ev=[]; s.hp=[(-1,10.)]; s.tn=[]; s.fallers=[]; s.puffs=[]; s.smk=INF; s.flash=[]; s.items=[(-1,None)]; s.toastq=[]
         L=[]; 
         for i,l in enumerate(st["lines"]):
             w=[x for x in s.words if x["line"]==i]; L.append((w[0]["start"]-.08 if i else 0.,w))
@@ -78,7 +78,7 @@ class Sandbox(Escape):
                 k=int(p.get("radius",0)); out=sorted([c for c in g if g[c]["off"]>tc and np.hypot(*c)>k+.35],key=lambda c:-np.hypot(*c)-((c[0]*3+c[1])%3)*.3)
                 for j,c in enumerate(out): g[c]["off"]=tc+max(.8,min(t1-.2-tc,2.6))*j/max(1,len(out)); g[c]["how"]="fall"
                 s.R=k; [C((x,"rumble",-9,{})) for x in np.arange(tc,tc+min(2.4,max(.6,t1-tc)),.45)]; a.add(t0,"idle",(X,Y,Z),look=.9); cam+=[(t0,"wide")]+([(half,"front")] if long else [])
-            elif A in("lava","drain"): y=dict(lava=63.1 if s.R else 62.7,drain=30.)[A]; s.lava+=[(tc,s.lava[-1][1]),(max(t1-.1,tc+1.6),y)]; a.add(t0,"idle",(X,Y,Z),pitch=-.4,look=.4); C((tc,"rumble",-7,{})); cam+=[(t0,"low_wide")]+([(half,"close")] if long else [])
+            elif A in("lava","drain"): y=dict(lava=min(63.1 if s.R else 62.7,float(p.get("to",70))),drain=30.)[A]; s.lava+=[(tc,s.lava[-1][1]),(max(t1-.1,tc+1.6),y)]; a.add(t0,"idle",(X,Y,Z),pitch=-.4,look=.4); C((tc,"rumble",-7,{})); cam+=[(t0,"low_wide")]+([(half,"close")] if long else [])
             elif A=="iron_rain":
                 for j,(x,z) in enumerate(near(tc,int(p.get("count",5)),1.6,4.2)): used.add((x,z)); tl=tc+.4+j*.19; s.fallers.append((tl-.6,tl,(x,65,z),"iron_block")); props.append([(x,65,z),"iron_block",tl,(x,z)]); C((tl,"land",-3,{}))
                 a.add(t0,"idle",(X,Y,Z),look=1.,pitch=.3); cam.append((t0,"hero"))
@@ -121,7 +121,7 @@ class Sandbox(Escape):
             elif k=="hero": S(t,"player and surroundings","front",(sg*2.2,69.4,D+.6),(.5,64.9,.4),(sg*1.4,68.6,D-.4),fov=50)
             elif k=="wide": S(t,"the whole island","wide",(.5+sg*D*1.0,65+D*.72,.5+D*.95),(.5,63.7,.5),(.5+sg*D*.85,65+D*.62,.5+D*.85),fov=50)
             elif k=="orbit": S(t,"orbit","orbit",(.5+sg*D*1.15,65+D*.5,.5+D*.5),(.5,64.0,.5),(.5+sg*D*.55,65+D*.5,.5+D*1.1),fov=50)
-            elif k=="low_wide": S(t,"danger below","wide",(.5+sg*D*1.05,65+D*.42,.5+D*.9),(.5,60.5,.5),(.5+sg*D*.95,65+D*.36,.5+D*.85),fov=56)
+            elif k=="low_wide": lo=60.5 if R_>2 else 64.4; S(t,"danger below","wide",(.5+sg*D*1.05,65+D*(.42 if R_>2 else .62),.5+D*.9),(.5,lo,.5),(.5+sg*D*.95,65+D*(.36 if R_>2 else .54),.5+D*.85),fov=56)
             elif k=="track": S(t,"launched","tracking",(sg*4.2,1.4,6.6),(0,1.0,0),(sg*3.4,1.8,5.8),fov=58,follow=1)
             elif k=="above": S(t,"falling away","above",(sg*1.4,4.6,-1.8),(0,-1.6,.6),(sg*1.2,6.5,-1.4),fov=62,follow=1)
         c.done(s.dur+.5); a_=st.get("countdown") or {}; s.cd=(L[int(a_.get("from_line",0))][0],E[int(a_.get("to_line",len(L)-1))],int(a_["n"])) if a_.get("n") else None
@@ -135,7 +135,7 @@ class Sandbox(Escape):
     def fxs(s):
         s.b=s.W.debris()
         for t in s.oneT: s.b.append(Burst(t,(.5,65.05,.5),18,speed=(.8,2.8),life=(.35,.7),size=(.07,.13),colors=[(.5,.5,.5,1),(.55,.4,.27,1),(.65,.6,.5,1)],gravity=-13,up_bias=.8,seed=int(t*99),box=.4,fade=False))
-        for i,(t,p) in enumerate(s.puffs): s.b.append(Burst(t,p,30,speed=(2,8),life=(.5,1.15),size=(.9,2.2),colors=[(1,1,1,1),(.86,.86,.86,1),(.62,.62,.62,1)],gravity=1,drag=3.6,grow=.35,seed=90+i,fade=False))
+        for i,(t,p) in enumerate(s.puffs): s.b.append(Burst(t,p,75,speed=(2,9),life=(.45,1.2),size=(.28,.85),colors=[(.97,.95,.92,1),(.80,.79,.78,1),(.58,.57,.57,1),(1,.72,.30,1)],gravity=1,drag=3.6,grow=.35,seed=90+i,fade=False))
         for i,(a,b,p,n) in enumerate(s.fallers): s.b.append(Burst(b,(p[0]+.5,65.1,p[2]+.5),16,speed=(1,3),life=(.3,.6),size=(.07,.14),colors=[(.45,.63,.25,1),(.5,.36,.25,1)],gravity=-12,up_bias=.6,seed=200+i,fade=False))
     def lava_y(s,t): return float(np.interp(t,[q[0] for q in s.lava],[q[1] for q in s.lava]))
     def sky_at(s,t):

@@ -1,0 +1,14 @@
+{"title":"The Lava Rises Every Time I Dig","time":"day","start_radius":4,"first_block":"grass","description":"I had to stop digging. Obviously I kept digging.","lines":[
+{"text":"Every time I dig, the lava gets higher!","action":"lava","params":{"to":56},"cue":"lava"},
+{"text":"First block. Gold! Okay, totally worth it.","action":"break_block","params":{"block":"gold"},"cue":"gold"},
+{"text":"Second block. A whole tree! Still worth it.","action":"tree","cue":"tree"},
+{"text":"Hello, lava. You look closer. Please stop that.","action":"lava","params":{"to":60},"cue":"closer"},
+{"text":"Third block. TNT. That is not worth it!","action":"tnt","params":{"count":4},"cue":"tnt"},
+{"text":"BOOM! There goes my lovely little garden!","action":"explode","cue":"boom"},
+{"text":"Now everything left is on fire. Of course.","action":"fire","cue":"fire"},
+{"text":"And the lava is touching the island!","action":"lava","params":{"to":62.8},"cue":"touching"},
+{"text":"The edges are falling! I've got one block left!","action":"collapse","params":{"radius":0},"cue":"falling"},
+{"text":"So I break it. Slime! I'm flying over everything!","action":"launch","params":{"height":14},"cue":"slime"},
+{"text":"With nothing left to melt, the lava drains away.","action":"drain","cue":"drains"},
+{"text":"I survived. It's quiet. It's perfect.","action":"cheer","toast":"Nothing Left To Melt"},
+{"text":"One more block can't hurt, right?","action":"lava","params":{"to":58},"cue":"hurt"}]}
