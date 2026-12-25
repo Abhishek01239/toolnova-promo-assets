@@ -49,3 +49,6 @@ def test_every_action_compiles():
     s=dict(title="All of them",lines=[dict(text="this line has six words here",action=a,params=P.get(a,{})) for a in L]); q=scene(sjob(s,2)); assert motion(q)["problems"]==[]
 def test_similar_story_rejected():
     s=json.load(open(STORIES[0])); assert any("too similar" in e or "already used" in e for e in check(s,[dict(title="x",actions=[l["action"] for l in s["lines"]])]))
+def test_footage_mesh_survives_an_empty_island():
+    from footage.world import World
+    w=World(6,6,6); assert w.mesh().shape==(0,15); w.set(2,2,2,"grass"); assert len(w.mesh())==36

@@ -67,7 +67,7 @@ class World:
         if s.boxes:
             for b in s.boxes: k=s.at(b[:,:3].mean(0)+b[0,6:9]*0); b[:,10]=max(k[0],.35); b[:,11]=np.maximum(b[:,11],k[1])
             out+=s.boxes
-        return np.concatenate(out)
+        return np.concatenate(out) if out else np.zeros((0,STRIDE),np.float32)      # an island can be completely gone
 I4=np.eye(4)
 def T(x,y,z): m=np.eye(4); m[:3,3]=x,y,z; return m
 def RX(a): c,s=np.cos(a),np.sin(a); m=np.eye(4); m[1:3,1:3]=[[c,-s],[s,c]]; return m

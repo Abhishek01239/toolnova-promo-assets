@@ -186,4 +186,4 @@ class Sandbox(Escape):
         q=[(x,a) for x,a in s.toastq if a<=t]; q=q[-1] if q else ("",INF); have=[]
         for a,b in s.items:
             if a<=t and b and b not in("lava","glass") and b not in[x for x,_ in have]: have.insert(0,(b,1))
-        return dict(items=have[:8],hearts=hp,count=n,toast=("diamond","Advancement Made!",q[0],q[1]),crosshair=s.cam.at(t)["kind"]=="first_person",low=hp<=3)
+        return dict(items=have[:8],hearts=hp,count=n,toast=("diamond","Goal reached",q[0],q[1]),crosshair=s.cam.at(t)["kind"]=="first_person",low=hp<=3)
