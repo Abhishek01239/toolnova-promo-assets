@@ -1,5 +1,5 @@
 """Draws a One Block story (gameplay/sandbox.py) with the footage engine. The story logic, cameras and timing stay the same."""
-import numpy as np, cv2
+import numpy as np
 from . import actors as A, render as R
 from .materials import ARR,L
 from .world import World,SPEC,NAMES,box,T as Tr,RX,RY,RZ,fbm,vnoise
@@ -132,5 +132,5 @@ class Film:
         im=r.draw(dd,dict(eye=tuple(E),target=tuple(c["target"]),fov=c["fov"]),t,d,pa)
         if ly>31: [x.release() for x in dd["lavamesh"][::-1]]
         for q in sc.flash:
-            if q>0 and q<=t<q+.16: im=cv2.addWeighted(im,1-.55*(1-(t-q)/.16),np.full_like(im,255),.55*(1-(t-q)/.16),0)
+            if q>0 and q<=t<q+.16: k_=.55*(1-(t-q)/.16); im=(np.arange(256)*(1-k_)+255*k_).astype(np.uint8)[im]
         return im
