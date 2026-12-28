@@ -6,7 +6,7 @@ import numpy as np
 ROOT=os.path.join(os.path.dirname(os.path.abspath(__file__)),"..",".."); SR=24000
 POST=("silenceremove=stop_periods=-1:stop_duration=0.25:stop_threshold=-42dB:stop_silence=0.18,"
       "aresample=44100,asetrate=50715,aresample=44100,atempo=1.13,loudnorm=I=-16:TP=-1.5")
-NUM=dict(zip("0 1 2 3 4 5 6 7 8 9 10".split(),"zero one two three four five six seven eight nine ten".split()))
+NUM=dict(zip("0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 30 50 100".split(),"zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty fifty hundred".split()))
 SAME=dict(cole="coal",cool="coal",asked="ask",boeing="boing")
 def spoken(t): return re.sub(r"\b[A-Z]{2,}\b",lambda m:m[0] if m[0]=="I" else m[0].capitalize(),t.replace("TNT","T-N-T")).replace("T-n-t","T-N-T")
 def words(t): return [SAME.get(NUM.get(w,w),NUM.get(w,w)) for w in re.findall(r"[a-z0-9]+",re.sub(r"t-n-t","tnt",t.lower()).replace("'",""))]
