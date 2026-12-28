@@ -1,0 +1,94 @@
+{
+"title": "Ten Islands Level 10",
+"time": "day",
+"start_radius": 3,
+"first_block": "grass",
+"lines": [
+{
+"text": "Level ten. One last lightning bolt, and then, nothing.",
+"action": "lightning",
+"params": {},
+"label": "LEVEL 10"
+},
+{
+"text": "No lava. No TNT. Just one tiny fire.",
+"action": "look",
+"params": {}
+},
+{
+"text": "I don't trust it. I wait.",
+"action": "talk",
+"params": {
+"mood": "scared"
+}
+},
+{
+"text": "A tree grows. A really nice one.",
+"action": "tree",
+"params": {},
+"cue": "tree"
+},
+{
+"text": "A hut builds itself. Nobody blows it up.",
+"action": "hut",
+"params": {},
+"cue": "hut"
+},
+{
+"text": "Even diamonds, just sitting there. For me!",
+"action": "jackpot",
+"params": {
+"block": "diamond"
+},
+"cue": "diamonds"
+},
+{
+"text": "I did it! I escaped all ten islands!",
+"action": "cheer",
+"params": {}
+},
+{
+"text": "Then the pig walks in like he lives here.",
+"action": "animals",
+"params": {
+"kind": "pig",
+"count": 1
+},
+"cue": "pig"
+},
+{
+"text": "Oh. He does live here. This is his island.",
+"action": "look",
+"params": {}
+},
+{
+"text": "He wasn't following me. He was going home.",
+"action": "talk",
+"params": {
+"mood": "happy"
+}
+},
+{
+"text": "Buddy, why are you staring at my one block?",
+"action": "smoke",
+"params": {},
+"cue": "block"
+},
+{
+"text": "Don't touch it. Please. Don't touch it!",
+"action": "look",
+"params": {
+"mood": "scared"
+}
+},
+{
+"text": "He touched it. Level eleven, I guess!",
+"action": "tnt",
+"params": {
+"count": 5
+},
+"cue": "touched"
+}
+],
+"zoom": 0.78
+}

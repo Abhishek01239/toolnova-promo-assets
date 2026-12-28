@@ -117,11 +117,11 @@ class Film:
             for i in range(90): ph=(t*q.uniform(.4,.8)+q.random())%1; hh=q.uniform(1,3.6); o.append((q.uniform(-18,19),ly+hh*4*ph*(1-ph),q.uniform(-18,19),q.uniform(.08,.17),1.7,.75,.14,1.))
         pa=np.array(o,np.float32).reshape(-1,8); g=gather(sc.b,t,False)
         if g is not None: g=g.copy(); g[:,4:7]=np.clip(g[:,4:7],0,1)**2.2; pa=np.concatenate([pa,g])
-        pa=pa[np.linalg.norm(pa[:,:3]-E,axis=1)>1.4]; k=0.
-        for a,m in sc.sky_ev: u=np.clip((t-a)/1.1,0,1); k=k*(1-u)+(1. if m=="night" else 0.)*u
+        pa=pa[np.linalg.norm(pa[:,:3]-E,axis=1)>1.4]
         from graphics.blocks import TIMES
+        k=1. if sc.look is TIMES["night"] else 0.                 # a story that starts at night can still have a sunrise
+        for a,m in sc.sky_ev: u=np.clip((t-a)/1.1,0,1); k=k*(1-u)+(1. if m=="night" else 0.)*u
         base="sunset" if sc.look is TIMES["sunset"] else "day"
-        if sc.look is TIMES["night"]: k=1.-k if sc.sky_ev else 1.
         X,Y=R.PRESETS[base],dict(R.PRESETS["night"],amb=(.17,.21,.34),sunc=(.20,.26,.42)); pr={n:tuple(np.array(X[n],float)*(1-k)+np.array(Y[n],float)*k) if isinstance(X[n],tuple) else X[n]*(1-k)+Y[n]*k for n in X}; pr["sun"]=X["sun"]; pr["stars"]=float(k)
         lk=float(np.clip((ly-34)/18,0,1))
         if lk>0: a=.35*lk; pr["hor"]=tuple(np.array(pr["hor"])*(1-a)+np.array((.95,.46,.22))*a)

@@ -4,7 +4,7 @@ sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),".."))
 BANNED="subscribe|insane|hey guys|you won't believe|creeper|steve|herobrine|ender ?man|ender dragon|roblox"
 STRONG=dict(talk=0,look=0,cheer=0,heal=0)
 OPEN=("lightning","tnt","fire","collapse","lava","iron_rain")   # dangers a stranger understands on the first frame, sound off
-AFTER=("talk","look","cheer","heal","hurt","night","day","collapse","explode","lava","drain","fire","lightning","tnt")
+AFTER=("talk","look","cheer","heal","hurt","night","day","collapse","explode","lava","drain","fire","lightning","tnt","animals")
 def check(s,history=()):
     from gameplay.sandbox import ACTIONS,BLOCKS
     e=[]; L=s.get("lines") or []; T=" ".join(l.get("text","") for l in L); n=len(T.split())

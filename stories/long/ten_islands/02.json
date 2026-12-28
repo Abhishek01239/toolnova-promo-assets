@@ -1,0 +1,106 @@
+{
+"title": "Ten Islands Level 2",
+"time": "day",
+"start_radius": 4,
+"first_block": "grass",
+"lines": [
+{
+"text": "Level two. The floor is lava. Very original.",
+"action": "lava",
+"params": {
+"to": 57
+},
+"label": "LEVEL 2"
+},
+{
+"text": "And it's getting closer every few seconds.",
+"action": "lava",
+"params": {
+"to": 59.5
+},
+"cue": "closer"
+},
+{
+"text": "There's an island over there, but I have no planks.",
+"action": "look",
+"params": {
+"goal": true
+}
+},
+{
+"text": "So I break my one block and hope.",
+"action": "break_block",
+"params": {
+"block": "planks"
+},
+"cue": "break"
+},
+{
+"text": "Planks! Three of them! Thank you, block!",
+"action": "cheer",
+"params": {}
+},
+{
+"text": "A tree grows. I don't have time for nature!",
+"action": "tree",
+"params": {},
+"cue": "tree"
+},
+{
+"text": "Iron rain too? Who designed this place?",
+"action": "iron_rain",
+"params": {
+"count": 4
+},
+"cue": "rain"
+},
+{
+"text": "The lava touches my island. My island is losing.",
+"action": "lava",
+"params": {
+"to": 62.8
+},
+"cue": "touches"
+},
+{
+"text": "The edges are going! Go, go, go!",
+"action": "collapse",
+"params": {
+"radius": 1
+},
+"cue": "edges"
+},
+{
+"text": "Three planks, and a very long jump!",
+"action": "escape",
+"params": {
+"blocks": 3,
+"gap": 2
+},
+"cue": "three"
+},
+{
+"text": "I landed on my face. Still counts.",
+"action": "hurt",
+"params": {
+"hearts": 2
+},
+"cue": "face"
+},
+{
+"text": "The pig is here again. How are you here?",
+"action": "animals",
+"params": {
+"kind": "pig",
+"count": 1
+},
+"cue": "pig"
+},
+{
+"text": "Level three, please be normal.",
+"action": "talk",
+"params": {}
+}
+],
+"zoom": 0.78
+}

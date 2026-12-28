@@ -1,0 +1,78 @@
+{
+"title": "Ten Islands Level 8",
+"time": "sunset",
+"start_radius": 4,
+"first_block": "grass",
+"lines": [
+{
+"text": "Level eight. Lightning, every three seconds!",
+"action": "lightning",
+"params": {},
+"label": "LEVEL 8"
+},
+{
+"text": "One. Two. Three. There it is again!",
+"action": "lightning",
+"params": {},
+"cue": "there"
+},
+{
+"text": "I'm counting. Counting makes it less scary.",
+"action": "talk",
+"params": {
+"mood": "scared"
+}
+},
+{
+"text": "One. Two. A tree? That's not lightning!",
+"action": "tree",
+"params": {},
+"cue": "tree"
+},
+{
+"text": "Wait. Trees are tall. Lightning likes tall.",
+"action": "look",
+"params": {}
+},
+{
+"text": "Called it. Now the whole thing is burning.",
+"action": "fire",
+"params": {},
+"cue": "burning"
+},
+{
+"text": "I break my block. It's coal. Thanks, block.",
+"action": "break_block",
+"params": {
+"block": "coal"
+},
+"cue": "coal"
+},
+{
+"text": "Night falls. That's normal.",
+"action": "night",
+"params": {},
+"cue": "night"
+},
+{
+"text": "Then the island falls. That's not normal!",
+"action": "collapse",
+"params": {
+"radius": 0
+},
+"cue": "falls"
+},
+{
+"text": "No planks. No bridge. Just me and one block.",
+"action": "look",
+"params": {}
+},
+{
+"text": "Sorry, block. We're both going down!",
+"action": "fall",
+"params": {},
+"cue": "sorry"
+}
+],
+"zoom": 0.78
+}

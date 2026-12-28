@@ -1,0 +1,93 @@
+{
+"title": "Ten Islands Level 5",
+"time": "day",
+"start_radius": 3,
+"first_block": "grass",
+"lines": [
+{
+"text": "Level five. I landed, and it's already falling apart!",
+"action": "collapse",
+"params": {
+"radius": 1
+},
+"label": "LEVEL 5"
+},
+{
+"text": "I eat my only apple. Health is back.",
+"action": "heal",
+"params": {},
+"cue": "apple"
+},
+{
+"text": "Okay, island, let's try that again. Grow!",
+"action": "grow",
+"params": {
+"radius": 4
+},
+"cue": "grow"
+},
+{
+"text": "It's calm. For four whole seconds.",
+"action": "talk",
+"params": {
+"mood": "happy"
+}
+},
+{
+"text": "Lava. Hello again. I did not miss you.",
+"action": "lava",
+"params": {
+"to": 60
+},
+"cue": "lava"
+},
+{
+"text": "Fire on top, lava below. I'm a sandwich.",
+"action": "fire",
+"params": {},
+"cue": "fire"
+},
+{
+"text": "There's my way out. It looks far.",
+"action": "look",
+"params": {
+"goal": true
+}
+},
+{
+"text": "Lightning says I should hurry up.",
+"action": "lightning",
+"params": {},
+"cue": "lightning"
+},
+{
+"text": "Four planks, and they're already smoking. RUN!",
+"action": "escape",
+"params": {
+"blocks": 4,
+"gap": 2
+},
+"cue": "four"
+},
+{
+"text": "Island five, finished. Halfway there!",
+"action": "cheer",
+"params": {}
+},
+{
+"text": "And the pig is back. He was faster than me.",
+"action": "animals",
+"params": {
+"kind": "pig",
+"count": 1
+},
+"cue": "pig"
+},
+{
+"text": "I'm starting to think he's the boss.",
+"action": "look",
+"params": {}
+}
+],
+"zoom": 0.78
+}

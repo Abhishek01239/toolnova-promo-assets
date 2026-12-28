@@ -39,7 +39,7 @@ class Job:
             assert all(p.returncode==0 for p in P),open(f"{o}/part{[p.returncode!=0 for p in P].index(True)}.log").read()[-600:]
             d["progress"]=1.; return f"{tot} frames"
         def A11(): from video_editor.timeline import assemble; d["video"]=assemble(o,d); return os.path.basename(d["video"])
-        def A12(): from quality_control.checks import video; r=video(d["video"],box["s"],draft,fps); d["qc"]={**r,"motion":box["m"]}; assert r["pass"],r; return f"Passed: {r['resolution']}, {r['duration']}s, {r['loudness']} LUFS"
+        def A12(): from quality_control.checks import video; r=video(d["video"],box["s"],draft,fps,bool(st.get("wide"))); d["qc"]={**r,"motion":box["m"]}; assert r["pass"],r; return f"Passed: {r['resolution']}, {r['duration']}s, {r['loudness']} LUFS"
         try:
             for n,f in zip(AGENTS,(A1,A2,A3,A4,A5,A6,A7,A8,A9,A10,A11,A12)): s.step(n,f)
         except Exception: return d
@@ -50,7 +50,7 @@ class Job:
         except (OSError,IndexError,ValueError): return 0
     def sub(s,a): s.save(); r=subprocess.run([sys.executable,HERE+"/render_worker.py",s.dir+"/job.json",*a],capture_output=True,text=True); assert r.returncode==0,r.stderr[-800:]; print(r.stdout.strip())
 if __name__=="__main__":
-    p=argparse.ArgumentParser(); p.add_argument("concept"); p.add_argument("--story"); p.add_argument("--danger"); p.add_argument("--time"); p.add_argument("--seed",type=int); p.add_argument("--voice"); p.add_argument("--voice-file",dest="voice_file"); p.add_argument("--draft",action="store_true"); p.add_argument("--fps",type=int,default=30); a=vars(p.parse_args()); c=a.pop("concept")
+    p=argparse.ArgumentParser(); p.add_argument("concept"); p.add_argument("--story"); p.add_argument("--danger"); p.add_argument("--time"); p.add_argument("--seed",type=int); p.add_argument("--voice"); p.add_argument("--voice-file",dest="voice_file"); p.add_argument("--draft",action="store_true"); p.add_argument("--wide",action="store_true"); p.add_argument("--fps",type=int,default=30); a=vars(p.parse_args()); c=a.pop("concept")
     if a["story"]: a["story"]=json.load(open(a["story"]))
     r=Job(c,{k:v for k,v in a.items() if v}).run()
     for x in r["agents"]: print(f"{x['status']:8} {x['name']:20} {x.get('seconds','')}s  {x.get('result','')}")

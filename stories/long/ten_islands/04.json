@@ -1,0 +1,84 @@
+{
+"title": "Ten Islands Level 4",
+"time": "sunset",
+"start_radius": 3,
+"first_block": "grass",
+"lines": [
+{
+"text": "Level four. It's raining iron, and I have no umbrella!",
+"action": "iron_rain",
+"params": {
+"count": 5
+},
+"label": "LEVEL 4"
+},
+{
+"text": "One lands right next to my foot. Rude.",
+"action": "iron_rain",
+"params": {
+"count": 3
+},
+"cue": "lands"
+},
+{
+"text": "Then, diamonds! Finally some good luck!",
+"action": "jackpot",
+"params": {
+"block": "diamond"
+},
+"cue": "diamonds"
+},
+{
+"text": "I can't carry them all and run.",
+"action": "look",
+"params": {}
+},
+{
+"text": "I'm absolutely going to try.",
+"action": "cheer",
+"params": {}
+},
+{
+"text": "Here comes the night. Here come the problems.",
+"action": "night",
+"params": {},
+"cue": "night"
+},
+{
+"text": "TNT drops in. It always drops in.",
+"action": "tnt",
+"params": {
+"count": 4
+},
+"cue": "drops"
+},
+{
+"text": "BOOM! That was all my good luck!",
+"action": "explode",
+"params": {},
+"cue": "boom"
+},
+{
+"text": "The island falls apart. Goodbye, diamonds!",
+"action": "collapse",
+"params": {
+"radius": 0
+},
+"cue": "falls"
+},
+{
+"text": "One block left. No planks. No bridge.",
+"action": "talk",
+"params": {
+"mood": "scared"
+}
+},
+{
+"text": "So I break it, and I fall.",
+"action": "fall",
+"params": {},
+"cue": "break"
+}
+],
+"zoom": 0.78
+}

@@ -1,0 +1,41 @@
+name: Long One Block video
+on:
+  push: {branches: [oneblock-long]}
+permissions: {contents: write}
+jobs:
+  part:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy: {fail-fast: false, matrix: {n: ["01","02","03","04","05","06","07","08","09","10"]}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: |
+          NO_DASHBOARD=1 bash scripts/setup.sh
+          bash scripts/setup_voice.sh
+      - run: python3 backend/audio/leo.py stories/long/ten_islands/${{ matrix.n }}.json voice.wav
+      - run: |
+          S=$((100 + 10#${{ matrix.n }} * 7))
+          python3 backend/pipeline.py "part" --wide --story stories/long/ten_islands/${{ matrix.n }}.json --seed $S --voice-file voice.wav
+          python3 - <<'P'
+          import glob,json,shutil
+          j=json.load(open(glob.glob("output/2*/job.json")[0])); assert j["status"]=="done" and j["qc"]["pass"],j.get("error") or j["qc"]
+          shutil.copy(j["video"],"part_${{ matrix.n }}.mp4"); print(j["qc"]["duration"],j["qc"]["loudness"])
+          P
+      - uses: actions/upload-artifact@v4
+        with: {name: "part_${{ matrix.n }}", path: "part_*.mp4"}
+  join:
+    needs: part
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {merge-multiple: true}
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          sudo apt-get install -y -qq ffmpeg
+          for f in part_*.mp4; do echo "file $f"; done > l.txt
+          ffmpeg -v error -f concat -safe 0 -i l.txt -c:v copy -c:a aac -b:a 192k -movflags +faststart long.mp4
+          ffmpeg -v error -i long.mp4 -vf "fps=1/2,scale=320:-1,tile=12x16" -frames:v 1 sheet.jpg
+          ffprobe -v error -show_entries format=duration,size -of csv=p=0 long.mp4
+          gh release create long-ten-islands-${{ github.run_number }} long.mp4 sheet.jpg -R ${{ github.repository }} --prerelease --title "Ten Islands (working file)" --notes "Render output"

@@ -1,0 +1,91 @@
+{
+"title": "Ten Islands Level 6",
+"time": "night",
+"start_radius": 4,
+"first_block": "grass",
+"lines": [
+{
+"text": "Level six. It's midnight, and everything is on fire!",
+"action": "fire",
+"params": {},
+"label": "LEVEL 6"
+},
+{
+"text": "On the bright side, I can see everything.",
+"action": "look",
+"params": {}
+},
+{
+"text": "My block turns into slime. I know what that means!",
+"action": "launch",
+"params": {
+"height": 12
+},
+"cue": "slime"
+},
+{
+"text": "From up there, I saw the next island!",
+"action": "look",
+"params": {
+"goal": true
+}
+},
+{
+"text": "Down here, it's still very much on fire.",
+"action": "hurt",
+"params": {
+"hearts": 3
+},
+"cue": "fire"
+},
+{
+"text": "Lightning puts out one flame and starts three.",
+"action": "lightning",
+"params": {},
+"cue": "lightning"
+},
+{
+"text": "The edges drop away. Time to go!",
+"action": "collapse",
+"params": {
+"radius": 1
+},
+"cue": "edges"
+},
+{
+"text": "Five planks! That's the most I've ever had!",
+"action": "escape",
+"params": {
+"blocks": 5,
+"gap": 1
+},
+"cue": "five"
+},
+{
+"text": "Cool grass. I love cool grass.",
+"action": "cheer",
+"params": {}
+},
+{
+"text": "Finally, the sun comes up.",
+"action": "day",
+"params": {},
+"cue": "sun"
+},
+{
+"text": "And there's the pig. He's sunbathing.",
+"action": "animals",
+"params": {
+"kind": "pig",
+"count": 1
+},
+"cue": "pig"
+},
+{
+"text": "Seriously. How does he do that?",
+"action": "talk",
+"params": {}
+}
+],
+"zoom": 0.78
+}

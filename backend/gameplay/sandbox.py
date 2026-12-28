@@ -58,7 +58,7 @@ class Sandbox(Escape):
                 for j,k in enumerate(K): props.append([k,b[k],tc+(te-tc)*j/len(K),q])
                 [C((x,"place",-9,{})) for x in np.linspace(tc,te,9)]; a.add(t0,"idle",(X,Y,Z),yaw=-2.3 if A=="tree" else 2.3,blend=.3); cam.append((t0,"wide" if long else "hero"))
             elif A=="animals":
-                for j,(x,z) in enumerate(near(tc,int(p.get("count",3)))): used.add((x,z)); s.an.append(dict(kind=p.get("kind","chicken"),t=tc+j*.16,p=(x+.5,z+.5),yaw=float((x*3+z*5+s.seed)%6),off=INF,cell=(x,z))); C((tc+j*.16,"pop",-8,{}))
+                for j,(x,z) in enumerate([(1,esc["zs"]+2),(-1,esc["zs"]+3),(-1,esc["zs"]+1)][:int(p.get("count",3))] if esc else [c for c in ((1,1),(-1,1)) if c in ground(tc)][:1] or near(tc,1) if int(p.get("count",3))==1 else near(tc,int(p.get("count",3)))): used.add((x,z)); s.an.append(dict(kind=p.get("kind","chicken"),t=tc+j*.16,p=(x+.5,z+.5),yaw=float((x*3+z*5+s.seed)%6),off=INF,cell=(x,z))); C((tc+j*.16,"pop",-8,{}))
                 a.add(t0,"idle",(X,Y,Z),look=.5); cam+=[(t0,"hero")]+([(half,"wide")] if long else [])
             elif A=="jackpot":
                 b=p.get("block","diamond")
@@ -109,7 +109,7 @@ class Sandbox(Escape):
             for z in range(1,q["hr"]+q["nb"]+1):
                 b,f=v(z),v(z+1); e=g.get((0,z)); alive=e and min(k[2] for k in e["L"])<=b-.3
                 if alive and e["off"]>f+.15: continue
-                W.put("prop",(0,64,z),"planks",on=max(e["off"]+.17 if alive else -10,b-.45),off=f+.3+.05*(z%2),how="fall")
+                W.put("prop",(0,64,z),"planks",on=min(max(e["off"]+.17,b-.45),max(b-.05,e["off"])) if alive else b-.45,off=f+.3+.05*(z%2),how="fall")
             for x in range(-2,3):
                 for z in range(q["zs"],q["zs"]+5):
                     h=np.hypot(x,z-q["zs"]-2)
@@ -135,7 +135,7 @@ class Sandbox(Escape):
             nx=sorted(cam)[j+1][0] if j+1<len(cam) else s.dur
             if nx-t<.35: continue
             if k==last: k=ALT.get(k,k)
-            last=k; gone_=esc and t>=esc["tl"]-.1; k="front" if gone_ and k in("hero","fp") else "far" if gone_ and k in("wide","orbit","low_wide") else k; R_=rad(t); sg=1 if (j+s.seed)%2 else -1; D=max(6.5,R_*2.1+4.2); S=c.shot
+            last=k; gone_=esc and t>=esc["tl"]-.1; k="front" if gone_ and k in("hero","fp") else "far" if gone_ and k in("wide","orbit","low_wide") else k; R_=rad(t); sg=1 if (j+s.seed)%2 else -1; D=max(6.5,R_*2.1+4.2)*float(st.get("zoom",1)); S=c.shot
             if j==0 and k in("hero","wide","front") and st["lines"][0]["action"] in HOOK and st["lines"][0]["action"]!="collapse": S(t,"danger next to the player","front",(.5+sg*1.7,67.7,7.4),(.5,65.5,.4),(.5+sg*1.2,67.2,6.6),fov=58)
             elif j==0 and st["lines"][0]["action"] in("collapse","lava"): S(t,"danger below the player","wide",(.5+sg*(R_*.75+1.4),68.5+R_*1.05,R_*1.5+4.6),(.5,64.3,.2),(.5+sg*(R_*.65+1.2),68+R_*.95,R_*1.35+4.2),fov=54)
             elif k=="chase": S(t,"running at the camera","tracking",(sg*1.5,2.5,6.2),(0,.9,-.4),(sg*1.1,2.2,5.4),fov=60,follow=1)
@@ -167,9 +167,8 @@ class Sandbox(Escape):
         for i,(a,b,p,n) in enumerate(s.fallers): s.b.append(Burst(b,(p[0]+.5,65.1,p[2]+.5),16,speed=(1,3),life=(.3,.6),size=(.07,.14),colors=[(.45,.63,.25,1),(.5,.36,.25,1)],gravity=-12,up_bias=.6,seed=200+i,fade=False))
     def lava_y(s,t): return float(np.interp(t,[q[0] for q in s.lava],[q[1] for q in s.lava]))
     def sky_at(s,t):
-        k=0.
+        k=1. if s.look is TIMES["night"] else 0.
         for a,m in s.sky_ev: u=np.clip((t-a)/1.1,0,1); k=k*(1-u)+(1. if m=="night" else 0.)*u
-        if s.look is TIMES["night"]: k=1.-k if s.sky_ev else 1.
         A,B=(s.look if s.look is not TIMES["night"] else TIMES["day"]),TIMES["night"]; mix=lambda x,y:tuple(np.array(x)*(1-k)+np.array(y)*k) if isinstance(x,tuple) else x*(1-k)+y*k
         sk={q:mix(A["sky"][q],B["sky"][q]) for q in A["sky"]}; sk["sun_dir"]=A["sky"]["sun_dir"]; return sk,{q:mix(A["fog"][q],B["fog"][q]) for q in A["fog"]},mix(A["light"],B["light"])
     def frame(s,r,t):

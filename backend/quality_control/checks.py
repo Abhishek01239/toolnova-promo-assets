@@ -16,7 +16,7 @@ def motion(sc,fps=30):
     n=dict(fire=len([q for q in W.flames(.3) if q[2]<z]),tnt=sum(e[1]=="tnt" for e in W.g["home"])*3,collapse=sum(e[3]<2.6 for e in W.g["home"]))[sc.danger]
     if n<8: bad.append(f"hook shows too little danger ({n})")
     return dict(problems=bad,hook_danger=n)
-def video(path,sc,draft,fps):
-    W,H=(540,960) if draft else (1080,1920); r=qc.report(path,W,H,20,60); w=sc.words
+def video(path,sc,draft,fps,wide=False):
+    W,H=(540,960) if draft else (1080,1920); W,H=(H,W) if wide else (W,H); r=qc.report(path,W,H,20,60); w=sc.words
     s=dict(resolution=r["resolution"],resolution_ok=r["resolution_ok"],fps=r["fps"],fps_ok=r["fps"]==f"{fps}/1",duration=r["duration"],duration_ok=abs(r["duration"]-sc.dur)<.3,black=r["black_segments"],decode_errors=r["decode_errors"],audio=r["audio"],loudness=r["loudness_lufs"],true_peak=r["true_peak_dbfs"],no_clipping=(r["true_peak_dbfs"] or 0)<0,captions_in_order=all(a["start"]<=b["start"]+.01 for a,b in zip(w,w[1:])),hook_under_1s=w[0]["start"]<1)
     s["pass"]=bool(s["resolution_ok"] and s["fps_ok"] and s["duration_ok"] and s["audio"] and s["no_clipping"] and s["captions_in_order"] and s["hook_under_1s"] and not s["black"] and not s["decode_errors"]); return s

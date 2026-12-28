@@ -1,0 +1,98 @@
+{
+"title": "Ten Islands Level 9",
+"time": "night",
+"start_radius": 2,
+"first_block": "grass",
+"lines": [
+{
+"text": "Level nine. Lava, in the dark, and I'm tiny!",
+"action": "lava",
+"params": {
+"to": 60
+},
+"label": "LEVEL 9"
+},
+{
+"text": "This island is the size of a carpet.",
+"action": "talk",
+"params": {
+"mood": "scared"
+}
+},
+{
+"text": "I grow it. The lava takes that personally.",
+"action": "grow",
+"params": {
+"radius": 4
+},
+"cue": "grow"
+},
+{
+"text": "Here comes the TNT, right on time!",
+"action": "tnt",
+"params": {
+"count": 3
+},
+"cue": "tnt"
+},
+{
+"text": "And the iron rain, because why not!",
+"action": "iron_rain",
+"params": {
+"count": 3
+},
+"cue": "rain"
+},
+{
+"text": "BOOM! There goes the good half!",
+"action": "explode",
+"params": {},
+"cue": "boom"
+},
+{
+"text": "I eat my last apple. This is it.",
+"action": "heal",
+"params": {},
+"cue": "apple"
+},
+{
+"text": "The lava is touching my shoes!",
+"action": "lava",
+"params": {
+"to": 62.8
+},
+"cue": "touching"
+},
+{
+"text": "I can see it. The last island. It's glowing.",
+"action": "look",
+"params": {
+"goal": true
+}
+},
+{
+"text": "Three planks, one jump, the biggest one yet. GO!",
+"action": "escape",
+"params": {
+"blocks": 3,
+"gap": 2
+},
+"cue": "three"
+},
+{
+"text": "Nine! Nine islands! I'm still alive!",
+"action": "cheer",
+"params": {}
+},
+{
+"text": "The pig claps. Pigs can't clap. He's clapping.",
+"action": "animals",
+"params": {
+"kind": "pig",
+"count": 1
+},
+"cue": "pig"
+}
+],
+"zoom": 0.78
+}

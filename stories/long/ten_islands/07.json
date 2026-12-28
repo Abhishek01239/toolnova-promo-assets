@@ -1,0 +1,101 @@
+{
+"title": "Ten Islands Level 7",
+"time": "day",
+"start_radius": 4,
+"first_block": "grass",
+"lines": [
+{
+"text": "Level seven. Six TNT, and this time I'm ready!",
+"action": "tnt",
+"params": {
+"count": 6
+},
+"label": "LEVEL 7"
+},
+{
+"text": "I've got a plan. The plan is a hut!",
+"action": "hut",
+"params": {},
+"cue": "hut"
+},
+{
+"text": "TNT can't hurt me if I'm polite to it.",
+"action": "cheer",
+"params": {}
+},
+{
+"text": "BOOM! It was not polite back!",
+"action": "explode",
+"params": {},
+"cue": "boom"
+},
+{
+"text": "My hut lasted three seconds. New record.",
+"action": "look",
+"params": {}
+},
+{
+"text": "Iron rain, on the parts I still had.",
+"action": "iron_rain",
+"params": {
+"count": 4
+},
+"cue": "rain"
+},
+{
+"text": "The lava comes up to see what's happening.",
+"action": "lava",
+"params": {
+"to": 60.5
+},
+"cue": "lava"
+},
+{
+"text": "Everyone's here. Great party.",
+"action": "talk",
+"params": {
+"mood": "happy"
+}
+},
+{
+"text": "The floor starts leaving the party!",
+"action": "collapse",
+"params": {
+"radius": 1
+},
+"cue": "leaving"
+},
+{
+"text": "Two planks, and a gap that looks wrong. JUMP!",
+"action": "escape",
+"params": {
+"blocks": 2,
+"gap": 2
+},
+"cue": "two"
+},
+{
+"text": "That landing cost me three hearts.",
+"action": "hurt",
+"params": {
+"hearts": 3
+},
+"cue": "landing"
+},
+{
+"text": "The pig gives me a look. I earned that look.",
+"action": "animals",
+"params": {
+"kind": "pig",
+"count": 1
+},
+"cue": "pig"
+},
+{
+"text": "Seven down. Three to go.",
+"action": "cheer",
+"params": {}
+}
+],
+"zoom": 0.78
+}

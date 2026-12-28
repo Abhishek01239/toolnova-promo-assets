@@ -1,0 +1,87 @@
+{
+"title": "Ten Islands Level 1",
+"time": "day",
+"start_radius": 3,
+"first_block": "grass",
+"lines": [
+{
+"text": "Level one. Four lit TNT. Good morning to me!",
+"action": "tnt",
+"params": {
+"count": 4
+},
+"label": "LEVEL 1"
+},
+{
+"text": "I have to escape ten islands. Each one gets worse.",
+"action": "look",
+"params": {
+"goal": true
+}
+},
+{
+"text": "I get one life, and today, four planks.",
+"action": "talk",
+"params": {}
+},
+{
+"text": "It's fine. Level one is always the easy one.",
+"action": "cheer",
+"params": {}
+},
+{
+"text": "BOOM! That was not easy!",
+"action": "explode",
+"params": {},
+"cue": "boom"
+},
+{
+"text": "Half my island just left without me.",
+"action": "collapse",
+"params": {
+"radius": 2
+}
+},
+{
+"text": "And the rest is on fire. Lovely.",
+"action": "fire",
+"params": {},
+"cue": "fire"
+},
+{
+"text": "Okay, lightning, I get it. I'm leaving!",
+"action": "lightning",
+"params": {},
+"cue": "lightning"
+},
+{
+"text": "One plank, two planks, three, four, and JUMP!",
+"action": "escape",
+"params": {
+"blocks": 4,
+"gap": 1
+},
+"cue": "one"
+},
+{
+"text": "Level one, done. I'm basically a professional.",
+"action": "cheer",
+"params": {}
+},
+{
+"text": "Wait. Why is there a pig here?",
+"action": "animals",
+"params": {
+"kind": "pig",
+"count": 1
+},
+"cue": "pig"
+},
+{
+"text": "He looks at me like he knows something.",
+"action": "look",
+"params": {}
+}
+],
+"zoom": 0.78
+}
