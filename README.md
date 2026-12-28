@@ -19,7 +19,7 @@ python3 backend/story/schema.py                      # list the actions and bloc
 python3 backend/story/schema.py stories/my.json      # check a story before rendering
 python3 backend/pipeline.py "my title" --story stories/my.json
 ```
-The checker refuses weak openings, banned words, reused titles and stories with the same order of events as the last 30. See `stories/` for examples.
+The first beat must be a danger (lightning, tnt, fire, collapse, lava, iron_rain); the engine shows it already happening on frame 0. `escape` is a run over a crumbling plank bridge to a second island (see `stories/four_planks.json`). The checker refuses weak openings, banned words, reused titles and stories with the same order of events as the last 30. See `stories/` for examples.
 
 **2. Dashboard.** Type a concept. It uses one ready-made plot, "escape the island", with fire, a collapsing island or TNT.
 

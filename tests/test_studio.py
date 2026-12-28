@@ -45,10 +45,22 @@ def test_written_stories(p):
         q=scene(sjob(s,seed)); assert motion(q)["problems"]==[]; c=q.cam.cuts()+[q.dur]; assert max(b-a for a,b in zip(c,c[1:]))<5.5
 def test_every_action_compiles():
     from gameplay.sandbox import ACTIONS
-    P=dict(break_block=dict(block="gold"),collapse=dict(radius=2)); L=[a for a in ACTIONS if a not in("explode","fall")]; L=L[:L.index("tnt")+1]+["explode"]+L[L.index("tnt")+1:]+["fall"]
+    P=dict(break_block=dict(block="gold"),collapse=dict(radius=2)); L=[a for a in ACTIONS if a not in("explode","fall","escape")]; L=L[:L.index("tnt")+1]+["explode"]+L[L.index("tnt")+1:]+["fall"]
     s=dict(title="All of them",lines=[dict(text="this line has six words here",action=a,params=P.get(a,{})) for a in L]); q=scene(sjob(s,2)); assert motion(q)["problems"]==[]
 def test_similar_story_rejected():
     s=json.load(open(STORIES[0])); assert any("too similar" in e or "already used" in e for e in check(s,[dict(title="x",actions=[l["action"] for l in s["lines"]])]))
 def test_footage_mesh_survives_an_empty_island():
     from footage.world import World
     w=World(6,6,6); assert w.mesh().shape==(0,15); w.set(2,2,2,"grass"); assert len(w.mesh())==36
+def test_escape_reaches_the_second_island():
+    s=json.load(open([p for p in STORIES if "four_planks" in p][0]))
+    for bl in(2,3,4,5):
+        for gp in(1,2):
+            for l in s["lines"]:
+                if l["action"]=="escape": l["params"]=dict(blocks=bl,gap=gp)
+            q=scene(sjob(s,bl*3+gp)); assert motion(q)["problems"]==[]; assert q.A.at(q.dur-.5)[0][2]>8
+def test_first_frame_shows_the_danger():
+    s=json.load(open([p for p in STORIES if "four_planks" in p][0])); q=scene(sjob(s,4)); assert sum(a["t"]<=0 for a in q.tn)>=3
+    s["lines"][0]=dict(text="I am standing here thinking about it",action="talk"); assert any("first frame" in e for e in check(s))
+def test_early_ground_is_kept_when_new_ground_grows_later():
+    T="this line has six words here"; s=dict(title="x",start_radius=3,lines=[dict(text=T,action=a,params=p) for a,p in (("tnt",dict(count=4)),("explode",{}),("collapse",dict(radius=0)),("fire",{}),("cheer",{}))]); q=scene(sjob(s,3)); assert all(q.W.solid((x,64,0),0) for x in(-2,-1,0,1,2))

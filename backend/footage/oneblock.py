@@ -16,7 +16,7 @@ def _mk():
         if n=="oak_leaves": a[...,3]=255
         tx.add(o,a.astype(np.uint8))
 tx._make_blocks=_mk
-OX,OY,OZ,NX,NY,NZ=-14,54,-14,29,30,29
+OX,OY,OZ,NX,NY,NZ=-14,54,-14,29,30,36
 def pickaxe(o,m,sky,blk): A.pick(o,m@RX(-.35),sky,blk)
 def held(b):
     n=nm(b); t=[NAMES.index(n)]; from .world import TEX; s,tp,bt=TEX[t[0]]; inv={v:k for k,v in L.items()}; q=[inv[s]]*2+[inv[tp],inv[bt]]+[inv[s]]*2
@@ -90,7 +90,7 @@ class Film:
             q=t-off
             if how=="fall" and 0<=q<1.7: d.append(cube("char" if t>bu+1.1 else nm(n),(x+.5,y+.5-10*q*q,z+.5)))
         for x,y,z in s.flames:
-            if np.linalg.norm(np.array((x+.5,y+.5,z+.5))-E)<1.5: continue
+            if np.linalg.norm(np.array((x+.5,y+.5,z+.5))-E)<(2.7 if len(s.flames)>3 else 1.5): continue      # no flame wall in front of the lens
             for a in(.785,-.785): q=box((-.62,0,-.001),(.62,1.3,.001),f,Tr(x+.5,y,z+.5)@RY(a),[(16,16)]*6); q[:,11]=2.; d.append(q)
         if fp:
             d+=s.arm(t,c); H=[x for x in sc.oneT if x>t]
@@ -101,9 +101,9 @@ class Film:
         for a,b,q,n in sc.fallers:
             if a<=t<b: d.append(cube(nm(n),(q[0]+.5,65.5+11*(1-((t-a)/(b-a))**2),q[2]+.5)))
         for q in sc.tn:
-            if q["t"]<t<min(q["off"],W.ix.get((q["c"][0],65,q["c"][1]),[[0,0,0,0]])[0][3]) and int((t-q["t"])*(3+(4 if q["off"]-t<1.2 else 0)))%2: k=cube("w_white",(q["c"][0]+.5,65.5,q["c"][1]+.5),1.015); k[:,11]=2.; k[:,12:15]=.8; d.append(k)
-        b=getattr(sc,"bolt",None)
-        if b and b[0]<=t<b[0]+.28 and int((t-b[0])*25)%3!=2:
+            if t>.9 and q["t"]<t<min(q["off"],W.ix.get((q["c"][0],65,q["c"][1]),[[0,0,0,0]])[0][3]) and (t-q["t"])*(2.2+(3 if q["off"]-t<1.2 else 0))%1>.68: k=cube("w_white",(q["c"][0]+.5,65.5,q["c"][1]+.5),1.015); k[:,11]=2.; k[:,12:15]=(1.,.72,.5); d.append(k)
+        b=next((x for x in getattr(sc,"bolts",[]) if x[0]<=t<x[0]+.28),None)
+        if b and int((t-b[0])*25)%3!=2:
             rr=np.random.default_rng(int(t*25)); x,z=b[1][0]+.5,b[1][1]+.5
             for k in range(14): nx,nz=x+rr.uniform(-1,1)*.9,z+rr.uniform(-1,1)*.4; q=box((-.12,-1.15,-.12),(.12,1.15,.12),"w_white",Tr((x+nx)/2,66+k*2.1,(z+nz)/2),[(16,16)]*6); q[:,11]=2.; q[:,12:15]=1.6; d.append(q); x,z=nx,nz
         ly=sc.lava_y(t); o=[]; q=np.random.default_rng(5)

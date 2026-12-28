@@ -12,19 +12,24 @@ from graphics.blocks import *
 from engine.anim import Burst,gather
 from engine.geometry import box_vertices
 BLOCKS="dirt grass stone cobble planks log sand gravel coal iron_ore gold_ore diamond_ore gold iron_block diamond obsidian slime leaves glass tnt lava".split()
-ACTIONS=dict(talk="stand and talk (mood: calm|scared|happy)",look="look around",cheer="jump for joy",break_block="mine the one block (params.block = what appears)",grow="island grows to params.radius 2-5",tree="an oak tree grows",hut="a small plank hut builds itself",animals="params.kind chicken|pig|sheep, params.count 1-5",jackpot="a ring of params.block (default diamond) appears",tnt="params.count 1-6 lit TNT blocks drop in",explode="all TNT explodes and tears holes",fire="fire spreads inward from the edge",collapse="the outer island falls away down to params.radius",lava="lava rises from below, up to just under the island (params.to 50-62 = stop lower, the island top is 65)",drain="the lava sinks away",iron_rain="heavy iron blocks crash down (params.count 2-8)",night="day turns to night",day="night turns to day",lightning="lightning strikes the island",launch="a slime block shoots the player high up and back",hurt="player takes damage (params.hearts lost)",heal="player eats and heals",smoke="the one block starts smoking (cliffhanger)",fall="the last block vanishes and the player falls (last beat only)")
+ACTIONS=dict(talk="stand and talk (mood: calm|scared|happy)",look="look around (params.goal true = show the second island, only in a story with escape)",cheer="jump for joy",break_block="mine the one block (params.block = what appears)",grow="island grows to params.radius 2-5",tree="an oak tree grows",hut="a small plank hut builds itself",animals="params.kind chicken|pig|sheep, params.count 1-5",jackpot="a ring of params.block (default diamond) appears",tnt="params.count 1-6 lit TNT blocks drop in; after an escape they land on the second island",explode="all TNT explodes and tears holes",fire="fire spreads inward from the edge",collapse="the outer island falls away down to params.radius",lava="lava rises from below, up to just under the island (params.to 50-62 = stop lower, the island top is 65)",drain="the lava sinks away",iron_rain="heavy iron blocks crash down (params.count 2-8)",night="day turns to night",day="night turns to day",lightning="lightning strikes the island",launch="a slime block shoots the player high up and back",hurt="player takes damage (params.hearts lost)",heal="player eats and heals",escape="player runs over a plank bridge (params.blocks 2-5), jumps the last gap (params.gap 1-2) and lands on a second island; bridge falls behind him. Once, second half only. The second island is visible from the start",smoke="the one block starts smoking (cliffhanger)",fall="the last block vanishes and the player falls (last beat only)")
 NEED=dict(tree=4,hut=4,animals=3,jackpot=3,tnt=3,iron_rain=3,fire=3,lightning=3)
-X,Z,Y=.5,.5,65.
+Y=65.
+# what is already happening on the very first frame: seconds the opening event started before the video
+HOOK=dict(lightning=0.,fire=-1.7,collapse=-1.5,tnt=-.75,iron_rain=-.6,lava=0.,launch=.12,smoke=-.5,explode=.05)
 class Sandbox(Escape):
     def build(s):
-        st=s.story; s.danger="sandbox"; W=s.W=World(); a=s.A=Actor(); C=s.sfx.append; s.ev=[]; s.T={}; s.oneT=[]; s.an=[]; s.lava=[(-1,48. if st["lines"][0]["action"]=="lava" else 30.)]; s.sky_ev=[]; s.hp=[(-1,10.)]; s.tn=[]; s.fallers=[]; s.puffs=[]; s.smk=INF; s.flash=[]; s.items=[(-1,None)]; s.toastq=[]
+        st=s.story; s.danger="sandbox"; W=s.W=World(); a=s.A=Actor(); C=s.sfx.append; s.ev=[]; s.T={}; s.oneT=[]; s.an=[]; s.lava=[(-1,48. if st["lines"][0]["action"]=="lava" else 30.)]; s.sky_ev=[]; s.hp=[(-1,10.)]; s.tn=[]; s.fallers=[]; s.puffs=[]; s.smk=INF; s.flash=[]; X,Z=.5,.5; esc=None; s.items=[(-1,None)]; s.toastq=[]
         L=[]; 
         for i,l in enumerate(st["lines"]):
             w=[x for x in s.words if x["line"]==i]; L.append((w[0]["start"]-.08 if i else 0.,w))
         E=[t for t,_ in L[1:]]+[s.dur]; n=noise(s.seed); rmax=5; s.R=int(st.get("start_radius",0)); g={}
         def cells(r): return [(x,z) for x in range(-r-1,r+2) for z in range(-r-1,r+2) if (x*x+z*z)**.5<=r+.35+(.7*n(x*2,z*2) if r>2 else 0) and (x,z)!=(0,0)]
+        past=[]
         def add(x,z,on,mat="grass"):
-            if (x,z) in g and g[x,z]["off"]>on: return
+            if (x,z) in g:
+                if g[x,z]["off"]>on: return
+                past.append(((x,z),g[x,z]))                      # tiles lost earlier stay in the film when new ground grows there later
             d=(x*x+z*z)**.5; k=1 if s.R<2 else max(1,int(round(3.6-d*.6+n(x*3,z*3)))); e=dict(off=INF,burn=INF,L=[]); g[x,z]=e
             for q in range(k): e["L"].append([(x,64-q,z),(mat if q==0 else "dirt" if q<2 else "stone"),on+.04*q])
         def grow(r,t0,t1,mat="grass"):
@@ -38,10 +43,10 @@ class Sandbox(Escape):
         s.one=[(-INF,st.get("first_block","grass"))]; mode="idle"; cam=[]; sm=lambda i,k:st["lines"][i].get("params",{}).get(k)
         def near(t,k,rmin=1.6,rmax=9): return sorted([c for c in ground(t) if rmin<=np.hypot(*c)<=rmax and not(abs(c[0])<=2 and c[1]>=2) and not(c[0]==0 and c[1]>0)],key=lambda c:(abs(c[1]-1.5)*.7+abs(abs(c[0])-2)*.6+((c[0]*7+c[1]*13+s.seed)%5)*.25))[:k]
         for i,l in enumerate(st["lines"]):
-            t0,w=L[i]; t1=E[i]; A=l["action"]; p=l.get("params",{}); cue=next((x["start"] for x in w if re.sub(r"[^a-z']","",x["word"].lower())==str(l.get("cue","")).lower()),None); d=t1-t0; tc=cue if cue else t0+min(.55,d*.3); r=NEED.get(A,0); tc=min(tc,.45) if i==0 else tc
-            if s.R<r: grow(r,t0-.15 if i else -10,(t0+min(.7,d*.35)) if i else -10); tc=max(tc,t0+.35)
+            t0,w=L[i]; t1=E[i]; A=l["action"]; p=l.get("params",{}); cue=next((x["start"] for x in w if re.sub(r"[^a-z']","",x["word"].lower())==str(l.get("cue","")).lower()),None); d=t1-t0; tc=cue if cue else t0+min(.55,d*.3); r=NEED.get(A,0); tc=min(tc,HOOK.get(A,.3)) if i==0 else tc
+            if s.R<r and not esc: grow(r,t0-.15 if i else -10,(t0+min(.7,d*.35)) if i else -10); tc=max(tc,t0+.35) if i else tc
             half=t0+d*.52; long=d>2.5; face=0.
-            if A in("talk","look"): m=p.get("mood","calm"); a.add(t0,"idle",(X,Y,Z),look=.7 if A=="look" or m=="scared" else .22,pitch=.08 if m=="happy" else 0); cam.append((t0,"close" if i%2 else "front"))
+            if A in("talk","look"): m=p.get("mood","calm"); a.add(t0,"idle",(X,Y,Z),look=.7 if A=="look" or m=="scared" else .22,pitch=.08 if m=="happy" else 0); cam.append((t0,"goal" if p.get("goal") and not esc else "close" if i%2 else "front"))
             elif A=="cheer": a.add(t0,"idle",(X,Y,Z)); a.add(tc,"cheer",(X,Y,Z)); a.add(min(t1-.05,tc+1.5),"idle",(X,Y,Z)); cam.append((t0,"front"))
             elif A=="break_block":
                 b=p["block"]; hit=max(t0+.55,min(tc,t1-.35)); a.add(t0,"mine",(X,Y,Z)); a.add(hit+.10,"idle",(X,Y,Z),item="b:"+b if b not in("lava",) else None,pitch=-.25); s.one.append((hit,b)); s.oneT.append(hit); s.items.append((hit+.05,b)); C((hit,"break",-5,{})); [C((q,"hit",-13,{})) for q in np.arange(t0+.05,hit,.17)]; cam+= [(t0,"fp"),(hit+.18,"close" if i%2 else "low")]
@@ -60,7 +65,7 @@ class Sandbox(Escape):
                 for j,(x,z) in enumerate(near(tc,8,1.6,3.6)): used.add((x,z)); props.append([(x,65,z),b,tc+j*.09,(x,z)]); C((tc+j*.09,"pop",-9,{}))
                 a.add(t0,"idle",(X,Y,Z),look=.4); a.add(tc+.7,"cheer",(X,Y,Z)); a.add(max(tc+.9,t1-.15),"idle",(X,Y,Z)); cam+=[(t0,"hero")]+([(half,"wide")] if long else []); C((tc+.8,"toast",-13,{}))
             elif A=="tnt":
-                for j,(x,z) in enumerate(near(tc,int(p.get("count",4)),1.6,3.8)): used.add((x,z)); tl=tc+.35+j*.12; s.fallers.append((tl-.55,tl,(x,65,z),"tnt")); s.tn.append(dict(c=(x,z),t=tl,off=INF)); C((tl,"land",-10,{}))
+                for j,(x,z) in enumerate([(-1,-1),(1,-2),(-2,0),(2,-1),(0,-2),(-2,-2)][:int(p.get("count",4))] if i==0 else [(-1,esc["zs"]+1),(1,esc["zs"]+2),(-1,esc["zs"]+3)][:int(p.get("count",3))] if esc else near(tc,int(p.get("count",4)),1.6,3.8)): used.add((x,z)); tl=tc+.35+j*.12; s.fallers.append((tl-.55,tl,(x,65,z),"tnt")); s.tn.append(dict(c=(x,z),t=tl,off=INF)); C((tl,"land",-10,{}))
                 C((tc+.5,"hiss",-13,dict(dur=max(.5,t1-tc)))); a.add(t0,"idle",(X,Y,Z),look=.7); cam+=[(t0,"hero")]+([(half,"close")] if long else [])
             elif A=="explode":
                 for j,q in enumerate(s.tn):
@@ -80,21 +85,38 @@ class Sandbox(Escape):
                 s.R=k; [C((x,"rumble",-9,{})) for x in np.arange(tc,tc+min(2.4,max(.6,t1-tc)),.45)]; a.add(t0,"idle",(X,Y,Z),look=.9); cam+=[(t0,"wide")]+([(half,"front")] if long else [])
             elif A in("lava","drain"): y=dict(lava=min(63.1 if s.R else 62.7,float(p.get("to",70))),drain=30.)[A]; s.lava+=[(tc,s.lava[-1][1]),(max(t1-.1,tc+1.6),y)]; a.add(t0,"idle",(X,Y,Z),pitch=-.4,look=.4); C((tc,"rumble",-7,{})); cam+=[(t0,"low_wide")]+([(half,"close")] if long else [])
             elif A=="iron_rain":
-                for j,(x,z) in enumerate(near(tc,int(p.get("count",5)),1.6,4.2)): used.add((x,z)); tl=tc+.4+j*.19; s.fallers.append((tl-.6,tl,(x,65,z),"iron_block")); props.append([(x,65,z),"iron_block",tl,(x,z)]); C((tl,"land",-3,{}))
+                for j,(x,z) in enumerate([(-1,-1),(1,-2),(-2,0),(2,-1),(-2,-2),(2,1),(0,-3),(-3,-1)][:int(p.get("count",5))] if i==0 else near(tc,int(p.get("count",5)),1.6,4.2)): used.add((x,z)); tl=tc+.4+j*.19; s.fallers.append((tl-.6,tl,(x,65,z),"iron_block")); props.append([(x,65,z),"iron_block",tl,(x,z)]); C((tl,"land",-3,{}))
                 a.add(t0,"idle",(X,Y,Z),look=1.,pitch=.3); cam.append((t0,"hero"))
             elif A in("night","day"): s.sky_ev.append((tc,A)); a.add(t0,"idle",(X,Y,Z),look=.6); cam.append((t0,"wide")); C((tc,"whoosh",-12,dict(dur=.9)))
             elif A=="lightning":
-                q=(near(tc,1,2.2,4) or [(2,2)])[0]; s.flash.append(tc); s.bolt=(tc,q); C((tc,"boom",-7,{})); g[q]["burn"]=tc if q in g else INF; a.add(t0,"idle",(X,Y,Z),look=.5); a.add(tc,"hop",(X,Y,Z),te=tc+.4); a.add(tc+.45,"idle",(X,Y,Z),look=.7); cam.append((t0,"hero"))
+                q=(1,-2) if i==0 else (near(tc,1,2.2,4) or [(2,2)])[0]; s.flash.append(tc); s.bolts=getattr(s,"bolts",[])+[(tc,q)]; C((tc,"boom",-7,{})); g[q]["burn"]=tc if q in g else INF; a.add(t0,"idle",(X,Y,Z),look=.5); a.add(tc,"hop",(X,Y,Z),te=tc+.4); a.add(tc+.45,"idle",(X,Y,Z),look=.7); cam.append((t0,"hero"))
             elif A=="launch":
                 te=max(tc+1.2,t1-.12); h=float(p.get("height",13)); s.one.append((tc-.05,"slime")); s.oneT.append(tc-.05); a.add(t0,"idle",(X,Y,Z)); a.add(tc,"bounce",(X,Y,Z),(X,Y,Z),ab=(4*h,4*h),te=te); a.add(te,"idle",(X,Y,Z),look=.3); C((tc,"boing",-3,{})); C((te,"land",-6,{})); cam+=[(t0,"front"),(tc+.05,"track")]
             elif A=="hurt": k=float(p.get("hearts",3)); s.hp.append((tc,max(.5,s.hp[-1][1]-k))); s.flash.append(-tc); C((tc,"hurt",-5,{})); a.add(t0,"idle",(X,Y,Z)); a.add(tc,"hop",(X,Y,Z),te=tc+.4); a.add(tc+.42,"idle",(X,Y,Z),look=.6); cam.append((t0,"close"))
             elif A=="heal": s.hp.append((tc,10.)); C((tc,"pop",-8,{})); C((tc+.2,"toast",-15,{})); a.add(t0,"mine" if 0 else "eat",(X,Y,Z)); cam.append((t0,"close"))
+            elif A=="escape":
+                P_=[int(sm(k,"radius") or min(5,s.R+2)) for k in range(len(st["lines"])) if st["lines"][k]["action"]=="grow"]+[s.R,int(st.get("start_radius",0))]+[NEED.get(k["action"],0) for k in st["lines"]]
+                hr=max(P_); nb=int(p.get("blocks",4)); gp=int(p.get("gap",1)); zs=hr+nb+gp+1; tl=max(tc+1.5,t1-.3); tj=tl-.55; z0,zt,zl=Z,hr+nb+.8,zs+1.3
+                a.add(t0,"idle",(X,Y,Z),look=.5); a.add(tc,"run",(X,Y,z0),(X,Y,zt),te=tj); a.add(tj,"leap",(X,Y,zt),(X,Y,zl),ab=(4.4,4.4),te=tl-.05); a.add(tl,"idle",(X,Y,zl),look=.4)
+                esc=dict(tc=tc,tj=tj,tl=tl,z0=z0,zt=zt,hr=hr,nb=nb,zs=zs); Z=zl; s.items.append((tc,"planks")); C((tl,"land",-6,{})); [C((q,"place",-10,{})) for q in np.linspace(tc+(tj-tc)*(hr+.5)/(zt-z0),tj-.1,nb)]; C((tj,"whoosh",-10,dict(dur=.5)))
+                cam+=[(t0,"close")] if tc-t0>.5 else []; cam+=[(tc if tc-t0>.5 else t0,"chase"),(tj-.05,"jump")]
             elif A=="smoke": s.smk=tc; C((tc,"hiss",-10,dict(dur=max(.6,s.dur-tc)))); a.add(t0,"idle",(X,Y,Z),pitch=-.7); cam+=[(t0,"low")]+([(half,"close")] if d>1.6 else [])
             elif A=="fall": s.one.append((tc,None)); C((tc,"break",-3,{})); C((tc+.1,"whoosh",-6,dict(dur=1.2))); a.add(t0,"idle",(X,Y,Z),pitch=-.5); a.add(tc,"drop",(X,Y,Z),te=INF); cam+=[(t0,"front"),(tc+.05,"above")]
             if l.get("toast"): s.toastq.append((l["toast"],tc+.15))
         a.done(s.dur+1)
+        if esc:                                                      # second island, bridge ahead of the runner, both falling behind him
+            q=esc; v=lambda z:q["tc"]+(q["tj"]-q["tc"])*(z-q["z0"])/(q["zt"]-q["z0"])
+            for z in range(1,q["hr"]+q["nb"]+1):
+                b,f=v(z),v(z+1); e=g.get((0,z)); alive=e and min(k[2] for k in e["L"])<=b-.3
+                if alive and e["off"]>f+.15: continue
+                W.put("prop",(0,64,z),"planks",on=max(e["off"]+.17 if alive else -10,b-.45),off=f+.3+.05*(z%2),how="fall")
+            for x in range(-2,3):
+                for z in range(q["zs"],q["zs"]+5):
+                    h=np.hypot(x,z-q["zs"]-2)
+                    if h<2.6 or (x==0 and z==q["zs"]):
+                        for k in range(max(1,int(4-h*1.2))): W.put("isle",(x,64-k,z),"grass" if k==0 else "dirt" if k<2 else "stone",on=-10)
         # ---- write the world
-        for (x,z),e in g.items():
+        for (x,z),e in past+list(g.items()):
             for pos,nm,on in e["L"]:
                 if on<e["off"]: W.put("isle",pos,nm,on=on,off=e["off"]+.04*(64-pos[1]),how=e.get("how","fall"),burn=e["burn"] if pos[1]==64 else INF)
         gone=lambda c:g[c]["off"] if c in g else INF
@@ -113,8 +135,14 @@ class Sandbox(Escape):
             nx=sorted(cam)[j+1][0] if j+1<len(cam) else s.dur
             if nx-t<.35: continue
             if k==last: k=ALT.get(k,k)
-            last=k; R_=rad(t); sg=1 if (j+s.seed)%2 else -1; D=max(6.5,R_*2.1+4.2); S=c.shot
-            if k=="fp": S(t,"mining","first_person",(0,1.62,.02),(0,-.3,.36),fov=72,follow=1)
+            last=k; gone_=esc and t>=esc["tl"]-.1; k="front" if gone_ and k in("hero","fp") else "far" if gone_ and k in("wide","orbit","low_wide") else k; R_=rad(t); sg=1 if (j+s.seed)%2 else -1; D=max(6.5,R_*2.1+4.2); S=c.shot
+            if j==0 and k in("hero","wide","front") and st["lines"][0]["action"] in HOOK and st["lines"][0]["action"]!="collapse": S(t,"danger next to the player","front",(.5+sg*1.7,67.7,7.4),(.5,65.5,.4),(.5+sg*1.2,67.2,6.6),fov=58)
+            elif j==0 and st["lines"][0]["action"] in("collapse","lava"): S(t,"danger below the player","wide",(.5+sg*(R_*.75+1.4),68.5+R_*1.05,R_*1.5+4.6),(.5,64.3,.2),(.5+sg*(R_*.65+1.2),68+R_*.95,R_*1.35+4.2),fov=54)
+            elif k=="chase": S(t,"running at the camera","tracking",(sg*1.5,2.5,6.2),(0,.9,-.4),(sg*1.1,2.2,5.4),fov=60,follow=1)
+            elif k=="goal": S(t,"the way out","goal",(sg*1.9,3.0,-4.6),(-sg*.2,.4,5.),(sg*1.5,2.7,-4.0),fov=58,follow=1)
+            elif k=="jump": S(t,"the jump","tracking",(sg*4.6,1.7,4.6),(0,.7,.3),(sg*4.2,1.4,4.4),fov=60,follow=1)
+            elif k=="far": S(t,"looking back at the old island","wide",(sg*5.,4.2,6.),(-sg*.8,.2,-3.),(sg*4.4,3.8,5.6),fov=58,follow=1)
+            elif k=="fp": S(t,"mining","first_person",(0,1.62,.02),(0,-.3,.36),fov=72,follow=1)
             elif k=="close": S(t,"reaction","close",(sg*.7,1.8,2.5),(-sg*.1,1.12,0),(sg*.55,1.7,2.1),fov=50,follow=1)
             elif k=="front": S(t,"facing the player","front",(sg*1.1,2.1,3.8),(-sg*.1,1.0,0),(sg*.9,1.8,3.2),fov=56,follow=1,look=1)
             elif k=="low": S(t,"low angle","low",(sg*1.5,.9,3.0),(0,.95,0),(sg*1.2,.75,2.6),fov=58,follow=1)
@@ -126,12 +154,12 @@ class Sandbox(Escape):
             elif k=="above": S(t,"falling away","above",(sg*1.4,4.6,-1.8),(0,-1.6,.6),(sg*1.2,6.5,-1.4),fov=62,follow=1)
         c.done(s.dur+.5); a_=st.get("countdown") or {}; s.cd=(L[int(a_.get("from_line",0))][0],E[int(a_.get("to_line",len(L)-1))],int(a_["n"])) if a_.get("n") else None
         if s.cd: [C((s.cd[0]+(s.cd[1]-s.cd[0])*q/s.cd[2],"tick" if q<s.cd[2]-3 else "tock",-10,{})) for q in range(1,s.cd[2])]
-        s.labels=[(L[i][0],l["label"]) for i,l in enumerate(st["lines"]) if l.get("label")]; C((0,"impact",-9,{})); bad={"tnt","fire","collapse","lava","iron_rain","lightning","fall","explode"}; s.music=[]; m0=None
+        s.labels=[(L[i][0],l["label"]) for i,l in enumerate(st["lines"]) if l.get("label")]; C((0,"impact",-9,{})); bad={"tnt","fire","collapse","lava","iron_rain","lightning","fall","explode","escape"}; s.music=[]; m0=None
         for (t,_),l,e in zip(L,st["lines"],E):
             m="panic" if l["action"] in bad else "resolve" if l["action"] in("cheer","jackpot","heal","drain","day") else "suspense" if l["action"] in("smoke","night","talk") and t>s.dur*.35 else "adventure"
             if s.music and s.music[-1][0]==m: s.music[-1]=(m,s.music[-1][1],e)
             else: s.music.append((m,t,e))
-        s.L,s.E=L,E
+        s.sfx[:]=[(max(0.,q[0]),*q[1:]) for q in s.sfx]; s.L,s.E=L,E
     def fxs(s):
         s.b=s.W.debris()
         for t in s.oneT: s.b.append(Burst(t,(.5,65.05,.5),18,speed=(.8,2.8),life=(.35,.7),size=(.07,.13),colors=[(.5,.5,.5,1),(.55,.4,.27,1),(.65,.6,.5,1)],gravity=-13,up_bias=.8,seed=int(t*99),box=.4,fade=False))
@@ -159,8 +187,8 @@ class Sandbox(Escape):
             if a<=t<b: y=65+11*(1-((t-a)/(b-a))**2); d.append(box_vertices((.98,)*3,tx.block_faces(n),offset=(q[0]+.5,y+.5,q[2]+.5)))
         for q in s.tn:
             if q["t"]<t<min(q["off"],s.W.ix.get((q["c"][0],65,q["c"][1]),[[0,0,0,0]])[0][3]) and int((t-q["t"])*(3+(4 if q["off"]-t<1.2 else 0)))%2: d.append(box_vertices((1.01,)*3,"tnt_side",offset=(q["c"][0]+.5,65.5,q["c"][1]+.5),flash=.7))
-        b=getattr(s,"bolt",None)
-        if b and b[0]<=t<b[0]+.28 and int((t-b[0])*25)%3!=2:
+        b=next((x for x in getattr(s,"bolts",[]) if x[0]<=t<x[0]+.28),None)
+        if b and int((t-b[0])*25)%3!=2:
             rr=np.random.default_rng(int(t*25)); x,z=b[1][0]+.5,b[1][1]+.5
             for k in range(14): nx,nz=x+rr.uniform(-1,1)*.9,z+rr.uniform(-1,1)*.4; fx.append(box_vertices((.22,2.3,.22),"cloudw",offset=((x+nx)/2,66+k*2.1,(z+nz)/2),emissive=1.)); x,z=nx,nz
         ly=s.lava_y(t); st=W.meshes(r,t); r.set_static("lavap",np.concatenate([quad((x,ly,z),(x+4,ly,z),(x+4,ly,z+4),(x,ly,z+4),"lava") for x in range(-60,60,4) for z in range(-60,60,4)])) if ly>31 else None

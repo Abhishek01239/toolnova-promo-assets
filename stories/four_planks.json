@@ -1,0 +1,94 @@
+{
+"title": "4 Planks, 6 Lit TNT, One Way Out",
+"time": "day",
+"start_radius": 4,
+"first_block": "grass",
+"description": "Four planks and a very bad morning.",
+"lines": [
+{
+"text": "Six lit TNT. Four planks. One way out!",
+"action": "tnt",
+"params": {
+"count": 6
+}
+},
+{
+"text": "That little island over there is safe. Probably.",
+"action": "look",
+"params": {
+"goal": true
+}
+},
+{
+"text": "Now it's raining iron. That's not helping!",
+"action": "iron_rain",
+"params": {
+"count": 4
+},
+"cue": "raining"
+},
+{
+"text": "BOOM! There goes half of my island!",
+"action": "explode",
+"params": {},
+"cue": "boom"
+},
+{
+"text": "The other half is on fire. Naturally.",
+"action": "fire",
+"params": {},
+"cue": "fire"
+},
+{
+"text": "Lightning too? Seriously? What did I do?",
+"action": "lightning",
+"params": {},
+"cue": "lightning"
+},
+{
+"text": "The edges are falling! Okay, time to go!",
+"action": "collapse",
+"params": {
+"radius": 1
+},
+"cue": "falling"
+},
+{
+"text": "One plank, two, three, four, and JUMP!",
+"action": "escape",
+"params": {
+"blocks": 4,
+"gap": 2
+},
+"cue": "one"
+},
+{
+"text": "I made it! I actually made it!",
+"action": "cheer",
+"params": {}
+},
+{
+"text": "Goodbye, old island. You were mostly explosions.",
+"action": "collapse",
+"params": {
+"radius": 0
+},
+"cue": "goodbye"
+},
+{
+"text": "Okay. New island. Finally some peace.",
+"action": "look",
+"params": {
+"mood": "calm"
+}
+},
+{
+"text": "Wait. Why is it hissing?",
+"action": "tnt",
+"params": {
+"count": 3
+},
+"cue": "wait"
+}
+]
+}
