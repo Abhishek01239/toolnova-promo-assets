@@ -38,8 +38,18 @@ def check(s,history=()):
         if h.get("title","").lower()==s.get("title","").lower(): e.append("title already used")
         elif r>.7: e.append(f"too similar to '{h['title']}' ({r:.0%} same order of events)")
     return e
+THREAT=OPEN+("explode","hurt")
+def shorts_rules(s):
+    """what our own numbers ask of a Short (31 Dec 2026): most viewers leave at 4-6 s when the danger pauses, and lists of unrelated dangers lose people"""
+    L=s.get("lines") or []; e=[]
+    for i,l in enumerate(L[:3]):
+        if l.get("action") not in THREAT: e.append(f"beat {i+1}: the danger may not pause in the first 7 seconds; use one of "+", ".join(THREAT))
+    if not any(l.get("action") in("hurt","collapse","explode") for l in L[1:3]): e.append("beat 2 or 3 must cost the player something you can see: hurt, collapse or explode")
+    k={"tnt" if l.get("action")=="explode" else l.get("action") for l in L}&set(OPEN)-{"collapse"}
+    if len(k)>2: e.append("one threat that grows, not a list: use at most 2 of lightning, tnt, fire, lava, iron_rain (this story has "+", ".join(sorted(k))+")")
+    return e
 if __name__=="__main__":
     import json
     if len(sys.argv)>1:
-        from agents.writers import history; r=check(json.load(open(sys.argv[1])),history()); print("OK" if not r else "\n".join(r)); sys.exit(bool(r))
+        from agents.writers import history; d=json.load(open(sys.argv[1])); r=check(d,history())+shorts_rules(d); print("OK" if not r else "\n".join(r)); sys.exit(bool(r))
     from gameplay.sandbox import ACTIONS,BLOCKS; print("\n".join(f"{k}: {v}" for k,v in ACTIONS.items())); print("blocks:",", ".join(BLOCKS))

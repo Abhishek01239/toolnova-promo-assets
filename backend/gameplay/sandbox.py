@@ -138,6 +138,7 @@ class Sandbox(Escape):
             last=k; gone_=esc and t>=esc["tl"]-.1; k="front" if gone_ and k in("hero","fp") else "far" if gone_ and k in("wide","orbit","low_wide") else k; R_=rad(t); sg=1 if (j+s.seed)%2 else -1; D=max(6.5,R_*2.1+4.2)*float(st.get("zoom",1)); S=c.shot
             if j==0 and k in("hero","wide","front") and st["lines"][0]["action"] in HOOK and st["lines"][0]["action"]!="collapse": S(t,"danger next to the player","front",(.5+sg*1.7,67.7,7.4),(.5,65.5,.4),(.5+sg*1.2,67.2,6.6),fov=58)
             elif j==0 and st["lines"][0]["action"] in("collapse","lava"): S(t,"danger below the player","wide",(.5+sg*(R_*.75+1.4),68.5+R_*1.05,R_*1.5+4.6),(.5,64.3,.2),(.5+sg*(R_*.65+1.2),68+R_*.95,R_*1.35+4.2),fov=54)
+            elif 0<t<7.5 and k in("close","front","low") and not st.get("calm_start"): S(t,"player with the danger around him","front",(sg*2.4,4.6,5.6),(-sg*.2,-.2,-.7),(sg*1.9,4.1,4.9),fov=58,follow=1)      # viewers leave when the danger is out of the picture here
             elif k=="chase": S(t,"running at the camera","tracking",(sg*1.5,2.5,6.2),(0,.9,-.4),(sg*1.1,2.2,5.4),fov=60,follow=1)
             elif k=="goal": S(t,"the way out","goal",(sg*1.9,3.0,-4.6),(-sg*.2,.4,5.),(sg*1.5,2.7,-4.0),fov=58,follow=1)
             elif k=="jump": S(t,"the jump","tracking",(sg*4.6,1.7,4.6),(0,.7,.3),(sg*4.2,1.4,4.4),fov=60,follow=1)

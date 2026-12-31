@@ -64,3 +64,6 @@ def test_first_frame_shows_the_danger():
     s["lines"][0]=dict(text="I am standing here thinking about it",action="talk"); assert any("first frame" in e for e in check(s))
 def test_early_ground_is_kept_when_new_ground_grows_later():
     T="this line has six words here"; s=dict(title="x",start_radius=3,lines=[dict(text=T,action=a,params=p) for a,p in (("tnt",dict(count=4)),("explode",{}),("collapse",dict(radius=0)),("fire",{}),("cheer",{}))]); q=scene(sjob(s,3)); assert all(q.W.solid((x,64,0),0) for x in(-2,-1,0,1,2))
+def test_shorts_rules_keep_the_danger_on():
+    from story.schema import shorts_rules
+    f=lambda n:json.load(open([p for p in STORIES if n in p][0])); assert shorts_rules(f("one_threat"))==[]; assert shorts_rules(f("four_planks"))

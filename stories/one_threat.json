@@ -1,0 +1,97 @@
+{
+"title": "Lava Everywhere, ONE Apple Left",
+"time": "day",
+"start_radius": 4,
+"first_block": "grass",
+"description": "One threat that keeps growing.",
+"lines": [
+{
+"text": "The lava is here, and I have one apple!",
+"action": "lava",
+"params": {
+"to": 61
+}
+},
+{
+"text": "OW! It already found my shoes!",
+"action": "hurt",
+"params": {
+"hearts": 3
+},
+"cue": "ow"
+},
+{
+"text": "Now the edges are sinking too!",
+"action": "collapse",
+"params": {
+"radius": 2
+},
+"cue": "sinking"
+},
+{
+"text": "It's climbing. It wants the rest of me!",
+"action": "lava",
+"params": {
+"to": 62.4
+},
+"cue": "climbing"
+},
+{
+"text": "OW! One heart left, maybe less!",
+"action": "hurt",
+"params": {
+"hearts": 5
+},
+"cue": "ow"
+},
+{
+"text": "Okay. The apple. It's now or never.",
+"action": "heal",
+"params": {},
+"cue": "apple"
+},
+{
+"text": "Full health! The lava doesn't care!",
+"action": "lava",
+"params": {
+"to": 63
+},
+"cue": "lava"
+},
+{
+"text": "Half of what's left just melted!",
+"action": "collapse",
+"params": {
+"radius": 1
+},
+"cue": "melted"
+},
+{
+"text": "SLIME! I hit my last block, and it's slime!",
+"action": "launch",
+"params": {
+"height": 12
+},
+"cue": "slime"
+},
+{
+"text": "And now the lava is draining away!",
+"action": "drain",
+"params": {},
+"cue": "draining"
+},
+{
+"text": "I'm alive! I beat a whole ocean of lava!",
+"action": "cheer",
+"params": {}
+},
+{
+"text": "Why is the ground getting warm again?",
+"action": "lava",
+"params": {
+"to": 61
+},
+"cue": "warm"
+}
+]
+}

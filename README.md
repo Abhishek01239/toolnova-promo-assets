@@ -48,3 +48,6 @@ Tests: `python3 -m pytest tests`
 - The ElevenLabs API route is written but has not been tested with a real key.
 
 Font: Monocraft (SIL Open Font License, `backend/assets/`). Voice: Kokoro (Apache-2.0).
+
+
+**Rules for new Shorts** (`python3 backend/story/schema.py story.json` enforces them): the danger never pauses in the first three beats, beat 2 or 3 costs the player something visible, at most two kinds of danger. Rhythm model: `stories/one_threat.json`.
