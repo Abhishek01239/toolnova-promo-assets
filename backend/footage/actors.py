@@ -92,13 +92,13 @@ def munch(pos,yaw,t,mouth=.2,sky=1.,blk=0.,size=1.45,blink=0.,look=0.,hurt=0.,cu
     """mouth: 0 shut .. 1 wide open. The head is a lid on a hinge at the back, so the mouth is as wide as he is."""
     o=[]; q_=1-.5*cute; r=T(*pos)@RY(yaw)@RX(lean)@RZ(.05*np.sin(t*2.1)*(1-cute)+roll)@np.diag([size*(1+squash*.5),size*(1+.02*np.sin(t*3)-squash),size*(1+squash*.5),1.]); X=lambda m,sz,of,tx,b=None:_bx(o,m,sz,of,tx if isinstance(tx,list) else [tx]*6,sky,blk if b is None else b); H="munch"; M="munch_in"
     X(r,(28,20,20),(0,10,-4),H); X(r,(32,9,26),(0,21.5,0),[H,H,M,"munch_d",H,H]); X(r,(11,1.6,20),(1.5*np.sin(t*3),26.5,1+3*mouth),"munch_t")
-    for i,x in enumerate((-13,-6.6,0,6.6,13)): X(r,(3.6*q_,(6-1.4*(i%2))*q_,3*q_),(x,25+3*q_,11.4),"tooth")
+    for i,x in enumerate((-13,-6.6,0,6.6,13)): X(r,(3.0*q_,(6-1.4*(i%2))*q_,3*q_),(x,25+3*q_,11.4),"tooth")
     for s in(1,-1):
-        for z in(-4,3): X(r,(3*q_,4.4*q_,3.6*q_),(s*14.4,25.4+2.2*q_,z),"tooth")
+        for z in(-4,3): X(r,(3*q_,4.4*q_,3.2*q_),(s*14.4,25.4+2.2*q_,z),"tooth")
         a=r@T(s*17.5*PX,20*PX,2*PX)@RX(.10*np.sin(t*2.6+s)); X(a,(7,8,18),(0,-1,8),H); X(a,(8.6,7,8),(0,-2,18),"munch_d"); [X(a,(1.9,2.6,5),(k*2.9,-3.6,23.5),"tooth") for k in(-1,0,1)]
     h=r@T(0,26*PX,-12*PX)@RX(-.95*mouth); X(h,(32,15,26),(0,8.5,12),[H,H,H,M,H,H]); X(h,(33,3,27),(0,1.6,12),"munch_d")
-    for i,x in enumerate((-10,-3.4,3.4,10)): X(h,(3.6*q_,(6-1.2*(i%2))*q_,3*q_),(x,.4-3*q_,23.4),"tooth")
-    for s in(1,-1): X(h,(3,4,3.6),(s*14.4,-1.6,14),"tooth"); m=h@T(s*12.5*PX,15*PX,9*PX)@RZ(-.5*s); X(m,(5,9*q_,5),(0,4*q_,0),"mhorn"); X(m@T(0,8*PX*q_,0)@RZ(.9*s),(3.6,7*q_,3.6),(0,3*q_,0),"mhorn") if cute<.8 else None
+    for i,x in enumerate((-10,-3.4,3.4,10)): X(h,(3.0*q_,(6-1.2*(i%2))*q_,3*q_),(x,.4-3*q_,23.4),"tooth")
+    for s in(1,-1): X(h,(3*q_,4*q_,3.0*q_),(s*14.4,.4-2*q_,11.5),"tooth"); m=h@T(s*12.5*PX,15*PX,9*PX)@RZ(-.5*s); X(m,(5,9*q_,5),(0,4*q_,0),"mhorn"); X(m@T(0,8*PX*q_,0)@RZ(.9*s),(3.6,7*q_,3.6),(0,3*q_,0),"mhorn") if cute<.8 else None
     e=1-blink
     for x,y,w in((-7,9.5-1.*cute,12+1*cute),(8+.3*cute,9-.5*cute,8+4*cute)): X(h,(w,w*max(.12,e),2),(x,y,25.3),"meye",1.6); X(h,(w*(.36+.22*cute),w*(.58+.1*cute)*max(.12,e),1),(x+look*w*.22+(.6 if x<0 else -.6),y-.4+looky*w*.16,26.6),"mpup",0.); X(h,(w+2.5,2.4,3.2),(x,y+w*.5*e+.6,25.6),"munch_d")
     if cute>.3 and e>.5:

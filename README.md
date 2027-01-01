@@ -55,5 +55,6 @@ Font: Monocraft (SIL Open Font License, `backend/assets/`). Voice: Kokoro (Apach
 ## Silent first-person films (no voice)
 One unbroken take through the player's eyes, two hands, one title line, music and sound made for the picture, 60 fps.
 `python3 backend/silent/film.py --actions` lists the beats, `--check story.json` checks a story, `story.json out.png --stills 0,1.5,3` shows pictures, `story.json out.mp4` renders (finished pieces are kept, so a stopped render continues).
+Rule from the channel owner: as in the real game, nothing may ever stick into anything else. `python3 backend/silent/overlap.py story.json` finds overlaps between creature, hands, held and thrown things, blocks and house; the render refuses to start while there is one.
 Example: `stories/silent/munch_moon.json`. Code: `backend/silent/film.py` (story, camera, hands, world), `backend/silent/sound.py` (sounds and music), Munch: `backend/footage/actors.py`.
 In voice stories Munch is available as the actions monster, chomp, roar, feed, monster_falls (`stories/munch.json`).
