@@ -110,7 +110,7 @@ def music(f):
         m=mo[0]+1.4; o.add(mo[0]+.1,pad(45,1.4,700),.08); o.add(mo[0]+.1,pad(51,1.4,900),.05); [o.add(m+1.45,x,g) for x,g in((sub(29,1.3),.4),(pad(41,1.4,500),.09),(pad(47,1.4,700),.06))]; o.add(m+1.5,box_(83,1.2),.12)
     return A.reverb(o.buf,1.5,.16)[:int(f.dur*SR)]
 def mix(f,out):
-    n=int(f.dur*SR); M=f.music() if hasattr(f,'music') else music(f); S=np.zeros((n,2)); t=np.arange(n)/SR; db=lambda x:10**(x/20)
+    n=int(f.dur*SR); M=f.music() if callable(getattr(f,'music',None)) else music(f); S=np.zeros((n,2)); t=np.arange(n)/SR; db=lambda x:10**(x/20)
     nt=next((a for a,_,k in f.ends.values() if k=="night"),f.dur)     # air: a little wind, birds by day
     w=lp(N(1,n),420)*(.6+.4*np.sin(PI2*.13*t))*.5; S+=A.stereo(w/np.abs(w).max(),width=.6)*db(-30); r=np.random.default_rng(12); q=.8
     while q<nt-1.5:
