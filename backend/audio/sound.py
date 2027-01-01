@@ -14,7 +14,14 @@ def toast(s=0):
     t=tt(1.1); x=0
     for i,f in enumerate((659,784,988,1319)): q=np.clip(t-i*.085,0,None); x=x+np.sin(2*np.pi*f*q)*np.exp(-q*5)*(t>i*.085)
     return A.stereo(x)
-MAP=dict(hit=hit,place=lambda s=0:hit(s,150,30),boing=boing,slime=slime,step=step,land=rumble,rumble=rumble,toast=toast,tick=tick,tock=lambda s=0:tick(s,1175),pop=pop,impact="impact",whoosh="whoosh",heart="heartbeat",hiss="hiss",hurt="hurt",boom="explosion"); MAP["break"]=brk
+def roar(s=0):
+    t=tt(1.5); f=62+34*np.sin(np.pi*np.clip(t/1.1,0,1))+6*np.sin(2*np.pi*23*t); p=2*np.pi*np.cumsum(f)/SR; x=np.tanh(2.6*(np.sin(p)+.7*np.sin(2.01*p)+.5*np.sin(3.02*p)))*(.72+.28*np.sin(2*np.pi*31*t)); return A.stereo((A.lowpass(x,1500)+.5*A.bandpass(N(s,len(t)),200,1300))*np.clip(t*14,0,1)*np.exp(-np.clip(t-.7,0,None)*4))
+def crunch(s=0):
+    o=np.zeros(int(.62*SR))
+    for i,(a,g) in enumerate(((0,1.),(.045,.7),(.1,.55),(.21,.5),(.34,.4),(.46,.3))): k=int(a*SR); n=int(.12*SR); e=np.exp(-np.arange(n)/SR*48); o[k:k+n]+=g*(A.bandpass(N(s+i,n),350,3800)*2.2+np.sin(2*np.pi*(120-25*i)*np.arange(n)/SR))*e
+    return A.stereo(o)
+def gulp(s=0): t=tt(.34); return A.stereo(np.sin(2*np.pi*np.cumsum(260-520*np.clip(t-.06,0,.25))/SR)*np.exp(-np.abs(t-.1)*14))
+MAP=dict(roar=roar,crunch=crunch,gulp=gulp,hit=hit,place=lambda s=0:hit(s,150,30),boing=boing,slime=slime,step=step,land=rumble,rumble=rumble,toast=toast,tick=tick,tock=lambda s=0:tick(s,1175),pop=pop,impact="impact",whoosh="whoosh",heart="heartbeat",hiss="hiss",hurt="hurt",boom="explosion"); MAP["break"]=brk
 def mix(sc,out,music=True):
     d=sc.dur; m=A.Mixer(d); m.add_voice(0,A.load_audio(out+"/voice.wav"),-16); n=int(d*SR); t=np.arange(n)/SR
     if music: m.add_music(A.compose(sc.music,d,bpm=124),-17)

@@ -12,14 +12,14 @@ from graphics.blocks import *
 from engine.anim import Burst,gather
 from engine.geometry import box_vertices
 BLOCKS="dirt grass stone cobble planks log sand gravel coal iron_ore gold_ore diamond_ore gold iron_block diamond obsidian slime leaves glass tnt lava".split()
-ACTIONS=dict(talk="stand and talk (mood: calm|scared|happy)",look="look around (params.goal true = show the second island, only in a story with escape)",cheer="jump for joy",break_block="mine the one block (params.block = what appears)",grow="island grows to params.radius 2-5",tree="an oak tree grows",hut="a small plank hut builds itself",animals="params.kind chicken|pig|sheep, params.count 1-5",jackpot="a ring of params.block (default diamond) appears",tnt="params.count 1-6 lit TNT blocks drop in; after an escape they land on the second island",explode="all TNT explodes and tears holes",fire="fire spreads inward from the edge",collapse="the outer island falls away down to params.radius",lava="lava rises from below, up to just under the island (params.to 50-62 = stop lower, the island top is 65)",drain="the lava sinks away",iron_rain="heavy iron blocks crash down (params.count 2-8)",night="day turns to night",day="night turns to day",lightning="lightning strikes the island",launch="a slime block shoots the player high up and back",hurt="player takes damage (params.hearts lost)",heal="player eats and heals",escape="player runs over a plank bridge (params.blocks 2-5), jumps the last gap (params.gap 1-2) and lands on a second island; bridge falls behind him. Once, second half only. The second island is visible from the start",smoke="the one block starts smoking (cliffhanger)",fall="the last block vanishes and the player falls (last beat only)")
+ACTIONS=dict(talk="stand and talk (mood: calm|scared|happy)",look="look around (params.goal true = show the second island, only in a story with escape)",cheer="jump for joy",break_block="mine the one block (params.block = what appears)",grow="island grows to params.radius 2-5",tree="an oak tree grows",hut="a small plank hut builds itself",animals="params.kind chicken|pig|sheep, params.count 1-5",jackpot="a ring of params.block (default diamond) appears",tnt="params.count 1-6 lit TNT blocks drop in; after an escape they land on the second island",explode="all TNT explodes and tears holes",fire="fire spreads inward from the edge",collapse="the outer island falls away down to params.radius",lava="lava rises from below, up to just under the island (params.to 50-62 = stop lower, the island top is 65)",drain="the lava sinks away",iron_rain="heavy iron blocks crash down (params.count 2-8)",night="day turns to night",day="night turns to day",lightning="lightning strikes the island",launch="a slime block shoots the player high up and back",hurt="player takes damage (params.hearts lost)",heal="player eats and heals",escape="player runs over a plank bridge (params.blocks 2-5), jumps the last gap (params.gap 1-2) and lands on a second island; bridge falls behind him. Once, second half only. The second island is visible from the start",monster="MUNCH, our own giant purple block-eating beast, climbs up the edge behind the player (also works as the first beat: he is already there, eating). After an escape he lands on the second island",chomp="Munch lunges one step closer and eats a big bite out of the island (params.step 0.8-2, default 1.2); needs monster first",roar="Munch opens his huge mouth and roars",feed="player throws params.block into his mouth (default tnt: it blows up inside him and knocks him back; any other block: he likes it and stops for a moment)",monster_falls="the edge breaks under Munch and he falls away",smoke="the one block starts smoking (cliffhanger)",fall="the last block vanishes and the player falls (last beat only)")
 NEED=dict(tree=4,hut=4,animals=3,jackpot=3,tnt=3,iron_rain=3,fire=3,lightning=3)
 Y=65.
 # what is already happening on the very first frame: seconds the opening event started before the video
-HOOK=dict(lightning=0.,fire=-1.7,collapse=-1.5,tnt=-.75,iron_rain=-.6,lava=0.,launch=.12,smoke=-.5,explode=.05)
+HOOK=dict(monster=0.,lightning=0.,fire=-1.7,collapse=-1.5,tnt=-.75,iron_rain=-.6,lava=0.,launch=.12,smoke=-.5,explode=.05)
 class Sandbox(Escape):
     def build(s):
-        st=s.story; s.danger="sandbox"; W=s.W=World(); a=s.A=Actor(); C=s.sfx.append; s.ev=[]; s.T={}; s.oneT=[]; s.an=[]; s.lava=[(-1,48. if st["lines"][0]["action"]=="lava" else 30.)]; s.sky_ev=[]; s.hp=[(-1,10.)]; s.tn=[]; s.fallers=[]; s.puffs=[]; s.smk=INF; s.flash=[]; X,Z=.5,.5; esc=None; s.items=[(-1,None)]; s.toastq=[]
+        st=s.story; s.danger="sandbox"; W=s.W=World(); a=s.A=Actor(); C=s.sfx.append; s.ev=[]; s.T={}; s.oneT=[]; s.an=[]; s.lava=[(-1,48. if st["lines"][0]["action"]=="lava" else 30.)]; s.sky_ev=[]; s.hp=[(-1,10.)]; s.tn=[]; s.fallers=[]; s.puffs=[]; s.smk=INF; s.flash=[]; s.mon=None; X,Z=.5,.5; esc=None; s.items=[(-1,None)]; s.toastq=[]
         L=[]; 
         for i,l in enumerate(st["lines"]):
             w=[x for x in s.words if x["line"]==i]; L.append((w[0]["start"]-.08 if i else 0.,w))
@@ -95,11 +95,37 @@ class Sandbox(Escape):
             elif A=="hurt": k=float(p.get("hearts",3)); s.hp.append((tc,max(.5,s.hp[-1][1]-k))); s.flash.append(-tc); C((tc,"hurt",-5,{})); a.add(t0,"idle",(X,Y,Z)); a.add(tc,"hop",(X,Y,Z),te=tc+.4); a.add(tc+.42,"idle",(X,Y,Z),look=.6); cam.append((t0,"close"))
             elif A=="heal": s.hp.append((tc,10.)); C((tc,"pop",-8,{})); C((tc+.2,"toast",-15,{})); a.add(t0,"mine" if 0 else "eat",(X,Y,Z)); cam.append((t0,"close"))
             elif A=="escape":
+                tc=min(tc,max(t0+.05,t1-1.85))                     # he always lands before the next line starts
                 P_=[int(sm(k,"radius") or min(5,s.R+2)) for k in range(len(st["lines"])) if st["lines"][k]["action"]=="grow"]+[s.R,int(st.get("start_radius",0))]+[NEED.get(k["action"],0) for k in st["lines"]]
                 hr=max(P_); nb=int(p.get("blocks",4)); gp=int(p.get("gap",1)); zs=hr+nb+gp+1; tl=max(tc+1.5,t1-.3); tj=tl-.55; z0,zt,zl=Z,hr+nb+.8,zs+1.3
                 a.add(t0,"idle",(X,Y,Z),look=.5); a.add(tc,"run",(X,Y,z0),(X,Y,zt),te=tj); a.add(tj,"leap",(X,Y,zt),(X,Y,zl),ab=(4.4,4.4),te=tl-.05); a.add(tl,"idle",(X,Y,zl),look=.4)
                 esc=dict(tc=tc,tj=tj,tl=tl,z0=z0,zt=zt,hr=hr,nb=nb,zs=zs); Z=zl; s.items.append((tc,"planks")); C((tl,"land",-6,{})); [C((q,"place",-10,{})) for q in np.linspace(tc+(tj-tc)*(hr+.5)/(zt-z0),tj-.1,nb)]; C((tj,"whoosh",-10,dict(dur=.5)))
+                if s.mon and s.mon["end"]>t1:                       # he runs, Munch comes after him and eats the rest of the island
+                    m=s.mon; r0=m["r"]; m["K"]+=[(tc+.1,r0,-1.9),(tl,-.6,-1.9)]; m["r"]=-.6; m["O"].append((tc,tl+.4)); [C((q,"crunch",-5,{})) for q in np.arange(tc+.3,tl,.42)]; C((tc+.1,"roar",-4,{}))
+                    for c,e in g.items(): q=tc+.1+(tl-tc)*np.clip((r0+c[1])/(r0+.6),0,1.); e["off"],e["how"]=(q,"boom") if e["off"]>q and c[1]<1 else (e["off"],e.get("how","fall"))
                 cam+=[(t0,"close")] if tc-t0>.5 else []; cam+=[(tc if tc-t0>.5 else t0,"chase"),(tj-.05,"jump")]
+            elif A in("monster","chomp","roar","feed","monster_falls"):
+                m=s.mon; base=(X,Z)
+                def key(t,r,y): m["K"].append((t,r,y))
+                def cut(t,r):                                      # everything under his jaw and behind him is gone
+                    px,pz=m["b"][0]+r*np.sin(m["a"]),m["b"][1]-r*np.cos(m["a"])
+                    for c,e in g.items():
+                        cx,cz=c[0]+.5,c[1]+.5; al=(cx-m["b"][0])*np.sin(m["a"])-(cz-m["b"][1])*np.cos(m["a"]); la=abs((cx-m["b"][0])*np.cos(m["a"])+(cz-m["b"][1])*np.sin(m["a"]))
+                        if e["off"]>t and (np.hypot(cx-px,cz-pz)<1.75 or (al>r+.2 and la<2.1+.25*(c[0]%2))): e["off"]=t+.03*((c[0]*3+c[1])%4); e["how"]="boom"
+                def bite(t,st_):
+                    m["r"]=max(2.15,m["r"]-st_); key(t-.22,m["K"][-1][1],m["K"][-1][2]); key(t,m["r"],-1.9); m["B"].append(t); C((t,"crunch",-1,{})); C((t+.5,"gulp",-9,{})); cut(t,m["r"]) if not esc else None
+                if A=="monster":
+                    rr=max([np.hypot(*c) for c in ground(max(tc,0))] or [1.5]) if not esc else 1.5; m=dict(b=base,a=((s.seed%7)-3)*.07,r=rr+1.5,K=[],B=m["B"] if m else [],O=m["O"] if m else [],F=m["F"] if m else [],t=tc if i else -9,end=INF,old=m); s.mon=m
+                    if i: key(tc-.05,m["r"]+.6,-7.5); key(tc+.55,m["r"],-1.5); key(tc+.75,m["r"],-1.9); C((tc,"rumble",-5,{})); C((tc+.5,"land",-3,{})); m["O"].append((tc+.6,tc+1.5)); C((tc+.6,"roar",-4,{})); cut(tc+.55,m["r"]-.2) if not esc else None
+                    else: key(-9,m["r"],-1.9); bite(-.35,1.1); bite(.95,.9); C((.05,"roar",-5,{})); m["O"].append((-.2,.72))
+                    a.add(t0,"idle",(X,Y,Z),look=.9); cam+=[(t0,"beast")]+([(max(half,tc+1.2),"beast2")] if long else [])
+                elif A=="chomp": bite(min(max(tc,t0+.3),max(t0+.25,t1-.5)),float(p.get("step",1.2))); tb=m["B"][-1]; a.add(t0,"idle",(X,Y,Z),look=.9); a.add(tb,"hop",(X,Y,Z),te=tb+.4); a.add(tb+.42,"idle",(X,Y,Z),look=1.); cam+=[(t0,"beast")]+([(tb+.45,"beast2")] if t1-tb>1.1 else [])
+                elif A=="roar": m["O"].append((tc,min(t1,tc+1.3))); C((tc,"roar",-2,{})); a.add(t0,"idle",(X,Y,Z),look=.6); cam.append((t0,"face"))
+                elif A=="feed":
+                    b=p.get("block","tnt"); te=tc+.55; yw=PI-m["a"]; a.add(t0,"idle",(X,Y,Z),item="b:"+b if b!="lava" else None,yaw=yw,blend=.25); a.add(tc+.12,"idle",(X,Y,Z),yaw=yw,pitch=.1); m["F"].append((tc+.1,te,b)); m["O"].append((t0,te-.04)); C((tc+.1,"whoosh",-8,dict(dur=.4))); C((te,"gulp",-3,{})); m["B"].append(te); cam.append((t0,"over"))
+                    if b=="tnt":
+                        tx_=min(t1-.15,te+.55); s.flash.append(tx_); px,pz=m["b"][0]+m["r"]*np.sin(m["a"]),m["b"][1]-m["r"]*np.cos(m["a"]); s.puffs.append((tx_,(px,66.4,pz-.4))); C((tx_,"boom",-3,{})); m["O"].append((tx_,tx_+1.)); m["H"]=m.get("H",[])+[tx_]; key(tx_,m["r"],-1.9); m["r"]+=2.; key(tx_+.25,m["r"],-1.7); key(tx_+.5,m["r"],-2.); cam.append((tx_-.02,"beast"))
+                elif A=="monster_falls": key(tc,m["r"],-1.9); key(tc+.25,m["r"]+.3,-2.5); key(tc+1.1,m["r"]+.8,-26); m["end"]=tc+1.3; m["O"].append((tc,tc+1.2)); C((tc,"rumble",-3,{})); C((tc+.05,"roar",-5,{})); cut(tc,m["r"]-.1) if not esc else None; a.add(t0,"idle",(X,Y,Z),yaw=PI-m["a"],blend=.25); cam.append((t0,"down"))
             elif A=="smoke": s.smk=tc; C((tc,"hiss",-10,dict(dur=max(.6,s.dur-tc)))); a.add(t0,"idle",(X,Y,Z),pitch=-.7); cam+=[(t0,"low")]+([(half,"close")] if d>1.6 else [])
             elif A=="fall": s.one.append((tc,None)); C((tc,"break",-3,{})); C((tc+.1,"whoosh",-6,dict(dur=1.2))); a.add(t0,"idle",(X,Y,Z),pitch=-.5); a.add(tc,"drop",(X,Y,Z),te=INF); cam+=[(t0,"front"),(tc+.05,"above")]
             if l.get("toast"): s.toastq.append((l["toast"],tc+.15))
@@ -139,6 +165,13 @@ class Sandbox(Escape):
             if j==0 and k in("hero","wide","front") and st["lines"][0]["action"] in HOOK and st["lines"][0]["action"]!="collapse": S(t,"danger next to the player","front",(.5+sg*1.7,67.7,7.4),(.5,65.5,.4),(.5+sg*1.2,67.2,6.6),fov=58)
             elif j==0 and st["lines"][0]["action"] in("collapse","lava"): S(t,"danger below the player","wide",(.5+sg*(R_*.75+1.4),68.5+R_*1.05,R_*1.5+4.6),(.5,64.3,.2),(.5+sg*(R_*.65+1.2),68+R_*.95,R_*1.35+4.2),fov=54)
             elif 0<t<7.5 and k in("close","front","low") and not st.get("calm_start"): S(t,"player with the danger around him","front",(sg*2.4,4.6,5.6),(-sg*.2,-.2,-.7),(sg*1.9,4.1,4.9),fov=58,follow=1)      # viewers leave when the danger is out of the picture here
+            elif k in("beast","beast2","face","over","down") and s.mon:
+                mm=s.mon; b0,b1=(X,Z) if gone_ else (.5,.5); al=mm["a"]; rm=s.mon_at(t+.3)[1] if s.mon_at(t+.3) else 3.; fx_,fz_=np.sin(al),-np.cos(al)
+                if k=="beast": S(t,"the monster behind him","front",(b0+sg*1.9-fx_*2,67.3,b1+5.9),(b0+fx_*rm*.45,66.15,b1+fz_*rm*.5),(b0+sg*1.4-fx_*2,67.0,b1+5.2),fov=58)
+                elif k=="beast2": S(t,"between them","low",(b0+sg*5.4,69.6,b1+1.9),(b0+fx_*rm*.5,65.5,b1+fz_*rm*.55),(b0+sg*4.9,69.1,b1+2.1),fov=60)
+                elif k=="face": S(t,"into the mouth","close",(b0+sg*1.55,66.7,b1+1.1),(b0+fx_*rm,66.1,b1+fz_*rm),(b0+sg*1.35,66.5,b1+.6),fov=60)
+                elif k=="down": S(t,"watching him fall","over",(b0-fx_*2.6+sg*2.2,69.6,b1-fz_*2.6),(b0+fx_*rm*.9,64.2,b1+fz_*rm*.9),(b0-fx_*1.9+sg*1.9,69.6,b1-fz_*1.9),fov=62)
+                else: S(t,"over his shoulder","over",(b0-fx_*3.1+sg*1.5,67.9,b1-fz_*3.1),(b0+fx_*rm,65.8,b1+fz_*rm),(b0-fx_*2.8+sg*1.3,67.7,b1-fz_*2.8),fov=58)
             elif k=="chase": S(t,"running at the camera","tracking",(sg*1.5,2.5,6.2),(0,.9,-.4),(sg*1.1,2.2,5.4),fov=60,follow=1)
             elif k=="goal": S(t,"the way out","goal",(sg*1.9,3.0,-4.6),(-sg*.2,.4,5.),(sg*1.5,2.7,-4.0),fov=58,follow=1)
             elif k=="jump": S(t,"the jump","tracking",(sg*4.6,1.7,4.6),(0,.7,.3),(sg*4.2,1.4,4.4),fov=60,follow=1)
@@ -155,7 +188,7 @@ class Sandbox(Escape):
             elif k=="above": S(t,"falling away","above",(sg*1.4,4.6,-1.8),(0,-1.6,.6),(sg*1.2,6.5,-1.4),fov=62,follow=1)
         c.done(s.dur+.5); a_=st.get("countdown") or {}; s.cd=(L[int(a_.get("from_line",0))][0],E[int(a_.get("to_line",len(L)-1))],int(a_["n"])) if a_.get("n") else None
         if s.cd: [C((s.cd[0]+(s.cd[1]-s.cd[0])*q/s.cd[2],"tick" if q<s.cd[2]-3 else "tock",-10,{})) for q in range(1,s.cd[2])]
-        s.labels=[(L[i][0],l["label"]) for i,l in enumerate(st["lines"]) if l.get("label")]; C((0,"impact",-9,{})); bad={"tnt","fire","collapse","lava","iron_rain","lightning","fall","explode","escape"}; s.music=[]; m0=None
+        s.labels=[(L[i][0],l["label"]) for i,l in enumerate(st["lines"]) if l.get("label")]; C((0,"impact",-9,{})); bad={"tnt","fire","collapse","lava","iron_rain","lightning","fall","explode","escape","monster","chomp","roar","feed"}; s.music=[]; m0=None
         for (t,_),l,e in zip(L,st["lines"],E):
             m="panic" if l["action"] in bad else "resolve" if l["action"] in("cheer","jackpot","heal","drain","day") else "suspense" if l["action"] in("smoke","night","talk") and t>s.dur*.35 else "adventure"
             if s.music and s.music[-1][0]==m: s.music[-1]=(m,s.music[-1][1],e)
@@ -166,6 +199,18 @@ class Sandbox(Escape):
         for t in s.oneT: s.b.append(Burst(t,(.5,65.05,.5),18,speed=(.8,2.8),life=(.35,.7),size=(.07,.13),colors=[(.5,.5,.5,1),(.55,.4,.27,1),(.65,.6,.5,1)],gravity=-13,up_bias=.8,seed=int(t*99),box=.4,fade=False))
         for i,(t,p) in enumerate(s.puffs): s.b.append(Burst(t,p,75,speed=(2,9),life=(.45,1.2),size=(.28,.85),colors=[(.97,.95,.92,1),(.80,.79,.78,1),(.58,.57,.57,1),(1,.72,.30,1)],gravity=1,drag=3.6,grow=.35,seed=90+i,fade=False))
         for i,(a,b,p,n) in enumerate(s.fallers): s.b.append(Burst(b,(p[0]+.5,65.1,p[2]+.5),16,speed=(1,3),life=(.3,.6),size=(.07,.14),colors=[(.45,.63,.25,1),(.5,.36,.25,1)],gravity=-12,up_bias=.6,seed=200+i,fade=False))
+    def mon_at(s,t):
+        """-> (position, distance, mouth 0..1, yaw, hurt) of Munch, or None"""
+        m=s.mon
+        while m and m["t"]>t+.1 and m["old"]: m=m["old"]
+        if not m or t<m["t"]-.1 or t>m["end"]: return None
+        K=sorted(m["K"]); T=[k[0] for k in K]; r=float(np.interp(t,T,[k[1] for k in K])); y=float(np.interp(t,T,[k[2] for k in K])); o=.16+.07*np.sin(t*2.4); e=lambda x:x*x*(3-2*x)
+        for a,b in m["O"]:
+            if a-.15<t<b+.15: o=max(o,(.95+.05*np.sin(t*40))*e(np.clip(min((t-a+.15)/.15,(b+.15-t)/.15),0,1)))
+        for q in m["B"]:
+            if q-.38<t<q: o=max(o,e(np.clip((t-q+.38)/.2,0,1))*(1. if t<q-.07 else (q-t)/.07))
+            elif q<=t<q+.75 and not any(a<=t<=b for a,b in m["O"]): o=.22*abs(np.sin((t-q)*17))*(1-(t-q)/.75)
+        h=max([1-(t-q)/.5 for q in m.get("H",[]) if q<=t<q+.5] or [0]); return (m["b"][0]+r*np.sin(m["a"]),65+y,m["b"][1]-r*np.cos(m["a"])),r,o,-m["a"],h
     def lava_y(s,t): return float(np.interp(t,[q[0] for q in s.lava],[q[1] for q in s.lava]))
     def sky_at(s,t):
         k=1. if s.look is TIMES["night"] else 0.

@@ -1,6 +1,6 @@
 """Characters: jointed block bodies with original pixel skins. Every limb is its own part; poses are blends of joint angles."""
 import numpy as np
-from .materials import add,rows
+from .materials import add,rows,L as L_
 from .world import box,T,RX,RY,RZ
 PX=.9375/16
 def _skins():
@@ -28,6 +28,12 @@ def _skins():
     spots("cow",16,16,(96,64,44),(238,234,226),.62,3); spots("sheep",16,16,(238,236,230),(222,220,214),.6,4); spots("pig",16,16,(240,164,158),(228,148,144),.7,5); spots("horse",16,16,(150,98,58),(136,86,50),.6,6); flat("mane",16,16,(58,38,26),.08); flat("hoof",16,16,(70,58,50),.05); flat("horn",8,8,(214,206,190)); flat("chick",16,16,(246,246,244),.03); flat("beak",8,8,(244,176,50)); flat("comb",8,8,(214,44,40)); flat("sheepskin",16,16,(222,186,160),.04)
     def fc(n,base,snout,eye=(30,24,22)):
         im=np.zeros((8,8,4)); im[...,3]=255; im[...,:3]=base; im[3,[1,6],:3]=(250,250,250); im[3,[0,7],:3]=eye; im[4,[0,7],:3]=np.array(base)*.8; im[5:,1:7,:3]=snout; im[6,[2,5],:3]=np.array(snout)*.55; add(n,shade(im,.03))
+    # Munch, our own monster: plum hide with teal scales, raw mouth, moon-yellow eyes
+    def hide(n,h,w,sd):
+        q=np.random.default_rng(sd); im=np.zeros((h,w,4)); im[...,3]=255; im[...,:3]=(74,40,104); g=q.random((h//2,w//2)).repeat(2,0).repeat(2,1); im[g>.72,:3]=(92,52,128); im[g<.16,:3]=(54,28,80)
+        for _ in range(7): y,x=q.integers(0,h-1),q.integers(0,w-2); im[y,x:x+2,:3]=(46,168,160); im[y+1,x:x+1,:3]=(30,120,122)
+        add(n,shade(im,.05))
+    hide("munch",16,16,8); flat("munch_d",16,16,(50,26,74),.07); flat("munch_in",16,16,(150,26,48),.10); flat("munch_t",16,16,(226,92,118),.05); flat("tooth",8,8,(250,244,224),.03); flat("meye",8,8,(255,216,64),.02); flat("mpup",8,8,(20,10,30),.02); flat("mspike",8,8,(70,226,208),.05); flat("mhorn",8,8,(236,222,188),.06)
     fc("cow_f",(96,64,44),(226,186,170)); fc("sheep_f",(224,190,164),(206,168,142)); fc("pig_f",(240,164,158),(222,124,122)); fc("horse_f",(150,98,58),(96,66,48))
 _skins()
 def _bx(o,m,sz,of,tx,sky,blk):
@@ -82,6 +88,27 @@ def rod(o,m,sky,blk):
     m=m@RX(.55)
     for i in range(9): _bx(o,m,(.7,.7,2.2),(0,i*.22,i*2.1),["spruce"]*6,sky,blk)
 def lamp(o,m,sky,blk): _bx(o,m,(4,5,4),(0,-4,0),["lantern"]*6,sky,1.); _bx(o,m,(2.4,1,2.4),(0,-1,0),["ironbar"]*6,sky,1.)
+def munch(pos,yaw,t,mouth=.2,sky=1.,blk=0.,size=1.45,blink=0.,look=0.,hurt=0.,cute=0.,looky=0.,squash=0.,glow=0.,roll=0.,lean=0.):
+    """mouth: 0 shut .. 1 wide open. The head is a lid on a hinge at the back, so the mouth is as wide as he is."""
+    o=[]; q_=1-.5*cute; r=T(*pos)@RY(yaw)@RX(lean)@RZ(.05*np.sin(t*2.1)*(1-cute)+roll)@np.diag([size*(1+squash*.5),size*(1+.02*np.sin(t*3)-squash),size*(1+squash*.5),1.]); X=lambda m,sz,of,tx,b=None:_bx(o,m,sz,of,tx if isinstance(tx,list) else [tx]*6,sky,blk if b is None else b); H="munch"; M="munch_in"
+    X(r,(28,20,20),(0,10,-4),H); X(r,(32,9,26),(0,21.5,0),[H,H,M,"munch_d",H,H]); X(r,(11,1.6,20),(1.5*np.sin(t*3),26.5,1+3*mouth),"munch_t")
+    for i,x in enumerate((-13,-6.6,0,6.6,13)): X(r,(3.6*q_,(6-1.4*(i%2))*q_,3*q_),(x,25+3*q_,11.4),"tooth")
+    for s in(1,-1):
+        for z in(-4,3): X(r,(3*q_,4.4*q_,3.6*q_),(s*14.4,25.4+2.2*q_,z),"tooth")
+        a=r@T(s*17.5*PX,20*PX,2*PX)@RX(.10*np.sin(t*2.6+s)); X(a,(7,8,18),(0,-1,8),H); X(a,(8.6,7,8),(0,-2,18),"munch_d"); [X(a,(1.9,2.6,5),(k*2.9,-3.6,23.5),"tooth") for k in(-1,0,1)]
+    h=r@T(0,26*PX,-12*PX)@RX(-.95*mouth); X(h,(32,15,26),(0,8.5,12),[H,H,H,M,H,H]); X(h,(33,3,27),(0,1.6,12),"munch_d")
+    for i,x in enumerate((-10,-3.4,3.4,10)): X(h,(3.6*q_,(6-1.2*(i%2))*q_,3*q_),(x,.4-3*q_,23.4),"tooth")
+    for s in(1,-1): X(h,(3,4,3.6),(s*14.4,-1.6,14),"tooth"); m=h@T(s*12.5*PX,15*PX,9*PX)@RZ(-.5*s); X(m,(5,9*q_,5),(0,4*q_,0),"mhorn"); X(m@T(0,8*PX*q_,0)@RZ(.9*s),(3.6,7*q_,3.6),(0,3*q_,0),"mhorn") if cute<.8 else None
+    e=1-blink
+    for x,y,w in((-7,9.5-1.*cute,12+1*cute),(8+.3*cute,9-.5*cute,8+4*cute)): X(h,(w,w*max(.12,e),2),(x,y,25.3),"meye",1.6); X(h,(w*(.36+.22*cute),w*(.58+.1*cute)*max(.12,e),1),(x+look*w*.22+(.6 if x<0 else -.6),y-.4+looky*w*.16,26.6),"mpup",0.); X(h,(w+2.5,2.4,3.2),(x,y+w*.5*e+.6,25.6),"munch_d")
+    if cute>.3 and e>.5:
+        for x,w in((-7,13),(8.3,12)): X(h,(w*.17,w*.17,1),(x+look*w*.22+w*.14,y_:=8.5+looky*w*.16+w*.2,27.2),"w_white",1.6)
+    for i,z in enumerate((2,9,16)): X(h,(4,5.5-i*.6,4),(0,18.6,z),"mspike",1.1)
+    for y,z in((18,-14),(11,-15)): X(r,(4,4,5),(0,y,z-.5),"mspike",1.1)
+    v=np.concatenate(o)
+    if hurt: v[:,12:15]*=(1+.9*hurt,1-.5*hurt,1-.5*hurt)
+    if glow: k=np.isin(v[:,5],[L_["munch_in"],L_["munch_t"]]); v[k,11]=2.; v[k,12:15]=(1+2.2*glow,1+1.2*glow,1.)
+    return v
 ANIM=dict(cow=((12,10,18),12,(8,8,6),(4,12,4)),sheep=((12,12,17),12,(7,7,8),(4,12,4)),pig=((10,8,16),6,(8,8,8),(4,6,4)),horse=((10,10,22),16,(6,6,12),(3.4,16,3.4)))
 def animal(kind,pos,yaw=0,t=0.,walk=0.,sky=1.,blk=0.,graze=0.):
     o=[]; r=T(*pos)@RY(yaw); X=lambda m,sz,of,tx:_bx(o,m,sz,of,tx if isinstance(tx,list) else [tx]*6,sky,blk)

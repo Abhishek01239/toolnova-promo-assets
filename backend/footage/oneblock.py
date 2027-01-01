@@ -96,6 +96,11 @@ class Film:
             d+=s.arm(t,c); H=[x for x in sc.oneT if x>t]
             if H and H[0]-t<.55: d.append(box((-.002,63.998,-.002),(1.002,65.004,1.002),f"crack{min(3,int((.55-(H[0]-t))*7.5))}",None,[(16,16)]*6))
         else: d.append(s.human(t,hurt))
+        M=sc.mon_at(t) if getattr(sc,"mon",None) else None
+        if M:
+            p,rm,mo,yw,hu=M; sk,bl=s.at((p[0],66,p[2]+.6)); d.append(A.munch(p,yw,t,mo,1.,max(.12,bl),blink=1. if (t*.37+.5)%1<.03 else 0.,look=.5*np.sin(t*1.3),hurt=hu))
+            for a,b,n in sc.mon["F"]:
+                if a<=t<b: u=(t-a)/(b-a); w=sc.A.at(t)[0]; d.append(cube(nm(n),(w[0]+(p[0]-w[0])*u,66.3+1.5*4*u*(1-u),w[2]+(p[2]+.5-w[2])*u),.62))
         for q in sc.an:
             if q["t"]<=t<q["off"]+1.5: u=t-q["t"]; hop=.9*np.exp(-u*1.2)*abs(np.sin(u*7)); y=65+hop-(10*(t-q["off"])**2 if t>q["off"] else 0); wb=.22*np.sin(u*1.3+q["yaw"]); d.append(A.animal(q["kind"],(q["p"][0]+wb,y,q["p"][1]),q["yaw"]+.5*np.sin(u*.8),t+q["yaw"],1. if hop>.1 or t>q["off"] else abs(np.cos(u*1.3+q["yaw"]))*.6,graze=.0))
         for a,b,q,n in sc.fallers:

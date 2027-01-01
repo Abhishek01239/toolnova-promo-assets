@@ -3,8 +3,8 @@ import difflib,os,re,sys
 sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),".."))
 BANNED="subscribe|insane|hey guys|you won't believe|creeper|steve|herobrine|ender ?man|ender dragon|roblox"
 STRONG=dict(talk=0,look=0,cheer=0,heal=0)
-OPEN=("lightning","tnt","fire","collapse","lava","iron_rain")   # dangers a stranger understands on the first frame, sound off
-AFTER=("talk","look","cheer","heal","hurt","night","day","collapse","explode","lava","drain","fire","lightning","tnt","animals")
+OPEN=("lightning","tnt","fire","collapse","lava","iron_rain","monster")   # dangers a stranger understands on the first frame, sound off
+AFTER=("talk","look","cheer","heal","hurt","night","day","collapse","explode","lava","drain","fire","lightning","tnt","animals","monster","roar")
 def check(s,history=()):
     from gameplay.sandbox import ACTIONS,BLOCKS
     e=[]; L=s.get("lines") or []; T=" ".join(l.get("text","") for l in L); n=len(T.split())
@@ -21,6 +21,10 @@ def check(s,history=()):
         if a=="break_block" and p.get("block") not in BLOCKS: e.append(f"beat {i+1}: block must be one of {', '.join(BLOCKS)}")
         if a in("break_block","tree","hut","tnt","iron_rain","jackpot","animals","launch","explode","collapse") and len(l["text"].split())<4: e.append(f"beat {i+1}: line too short for {a} (4+ words)")
         if a=="fall" and i<len(L)-1: e.append("'fall' only works as the last beat")
+        if a in("chomp","roar","feed","monster_falls") and "monster" not in acts[:i]: e.append(f"beat {i+1}: {a} needs an earlier monster beat")
+        if a in("chomp","feed","monster_falls") and len(l["text"].split())<4: e.append(f"beat {i+1}: line too short for {a} (4+ words)")
+        if a=="monster_falls" and "monster_falls" in acts[:i] : e.append("monster_falls only once")
+        if a in("chomp","roar","feed") and "monster_falls" in acts[:i] and "monster" not in acts[acts.index("monster_falls"):i]: e.append(f"beat {i+1}: he already fell; bring him back with monster first")
         if a=="explode" and "tnt" not in acts[:i]: e.append(f"beat {i+1}: explode needs an earlier tnt beat")
         if a=="animals" and p.get("kind","chicken") not in("chicken","pig","sheep"): e.append(f"beat {i+1}: unknown animal")
         if l.get("cue") and l["cue"].lower() not in re.sub(r"[^a-z' ]"," ",l["text"].lower()).split(): e.append(f"beat {i+1}: cue word is not in the line")
@@ -38,15 +42,15 @@ def check(s,history=()):
         if h.get("title","").lower()==s.get("title","").lower(): e.append("title already used")
         elif r>.7: e.append(f"too similar to '{h['title']}' ({r:.0%} same order of events)")
     return e
-THREAT=OPEN+("explode","hurt")
+THREAT=OPEN+("explode","hurt","chomp","roar")
 def shorts_rules(s):
     """what our own numbers ask of a Short (31 Dec 2026): most viewers leave at 4-6 s when the danger pauses, and lists of unrelated dangers lose people"""
     L=s.get("lines") or []; e=[]
     for i,l in enumerate(L[:3]):
         if l.get("action") not in THREAT: e.append(f"beat {i+1}: the danger may not pause in the first 7 seconds; use one of "+", ".join(THREAT))
-    if not any(l.get("action") in("hurt","collapse","explode") for l in L[1:3]): e.append("beat 2 or 3 must cost the player something you can see: hurt, collapse or explode")
+    if not any(l.get("action") in("hurt","collapse","explode","chomp") for l in L[1:3]): e.append("beat 2 or 3 must cost the player something you can see: hurt, collapse, explode or chomp")
     k={"tnt" if l.get("action")=="explode" else l.get("action") for l in L}&set(OPEN)-{"collapse"}
-    if len(k)>2: e.append("one threat that grows, not a list: use at most 2 of lightning, tnt, fire, lava, iron_rain (this story has "+", ".join(sorted(k))+")")
+    if len(k)>2: e.append("one threat that grows, not a list: use at most 2 of monster, lightning, tnt, fire, lava, iron_rain (this story has "+", ".join(sorted(k))+")")
     return e
 if __name__=="__main__":
     import json

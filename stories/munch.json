@@ -1,0 +1,83 @@
+{
+"title": "He's Eating My Island And I Have ONE TNT",
+"time": "day",
+"start_radius": 4,
+"first_block": "grass",
+"description": "In this One Block Minecraft Short, a giant block-eater called Munch is swallowing Leo's island, and Leo has one TNT.",
+"lines": [
+{
+"text": "Something huge is eating my island! I have ONE TNT!",
+"action": "monster",
+"params": {}
+},
+{
+"text": "CRUNCH! There goes the back half!",
+"action": "chomp",
+"params": {
+"step": 0.8
+},
+"cue": "crunch"
+},
+{
+"text": "OW! What does this thing eat?",
+"action": "roar",
+"params": {},
+"cue": "ow"
+},
+{
+"text": "Blocks. He eats blocks. I named him Munch.",
+"action": "chomp",
+"params": {
+"step": 0.8
+},
+"cue": "blocks"
+},
+{
+"text": "Maybe he's just hungry. Here, have some gold!",
+"action": "feed",
+"params": {
+"block": "gold"
+},
+"cue": "gold"
+},
+{
+"text": "He loved it. Now he wants dessert. ME!",
+"action": "chomp",
+"params": {
+"step": 1
+},
+"cue": "now"
+},
+{
+"text": "One TNT. One chance. Open wide, Munch!",
+"action": "roar",
+"params": {},
+"cue": "open"
+},
+{
+"text": "Try the spicy one!",
+"action": "feed",
+"params": {
+"block": "tnt"
+},
+"cue": "try"
+},
+{
+"text": "He's slipping! Bye, Munch!",
+"action": "monster_falls",
+"params": {},
+"cue": "slipping"
+},
+{
+"text": "I won! I lost my whole garden, but I won!",
+"action": "cheer",
+"params": {}
+},
+{
+"text": "Wait. Why is the ground shaking again?",
+"action": "monster",
+"params": {},
+"cue": "shaking"
+}
+]
+}

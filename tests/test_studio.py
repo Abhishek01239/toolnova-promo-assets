@@ -67,3 +67,8 @@ def test_early_ground_is_kept_when_new_ground_grows_later():
 def test_shorts_rules_keep_the_danger_on():
     from story.schema import shorts_rules
     f=lambda n:json.load(open([p for p in STORIES if n in p][0])); assert shorts_rules(f("one_threat"))==[]; assert shorts_rules(f("four_planks"))
+
+def test_silent_film_story_and_sound(tmp_path):
+    from silent.film import Film,check; from silent.sound import mix,MAP
+    for p in glob.glob(os.path.join(os.path.dirname(__file__),"..","stories","silent","*.json")):
+        st=json.load(open(p)); assert check(st)==[]; f=Film(st); assert all(n in MAP for _,n,_,_ in f.sfx); mix(f,str(tmp_path/"a.wav")); assert (tmp_path/"a.wav").stat().st_size>1e6
