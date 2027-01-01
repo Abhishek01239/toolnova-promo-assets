@@ -30,7 +30,14 @@ def solid(f,Xs,t):
         if a.any(): m=max(m,float(d[a].max()))
     return m
 def scan(f,step=.1,lim=.03):
-    f.r is None and f.setup(90,120,1); R={}
+    R={}
+    if hasattr(f,"groups"):                                            # films that describe their own pairs
+        for t in np.arange(0,f.dur,step):
+            for k,(X,Y) in f.groups(float(t)).items():
+                v=pair(X,Y)
+                if v>lim: R.setdefault(k,[]).append((round(float(t),2),round(v,2)))
+        return R
+    f.r is None and f.setup(90,120,1)
     S=[b for v in f.w.boxes for b in boxes(v)]
     for t in np.arange(0,f.dur,step):
         f.frame(t); M=sum((boxes(v) for v in f.parts["munch"]),[]); A=sum((boxes(v) for v in f.parts["arm"]),[]); I=sum((boxes(v) for v in f.parts["item"]),[]); H=[boxes(v+np.r_[f.o,np.zeros(v.shape[1]-3)])[0] for v,o in zip(f.BX,f.Bo) if o>t]; near=lambda Q:[b for b in Q if np.linalg.norm(b[0]-M[0][0])<9]
@@ -39,7 +46,8 @@ def scan(f,step=.1,lim=.03):
             if v>lim: R.setdefault(k,[]).append((round(float(t),2),round(v,2)))
     return R
 if __name__=="__main__":
-    from silent.film import Film
-    f=Film(json.load(open(sys.argv[1]))); R=scan(f,float(sys.argv[2]) if len(sys.argv)>2 else .1)
+    from silent.film import Film; st=json.load(open(sys.argv[1]))
+    if st.get('film')=='obby': from silent.obby import Obby as Film
+    f=Film(st); R=scan(f,float(sys.argv[2]) if len(sys.argv)>2 else .1)
     for k,v in R.items(): print(k,len(v),v[:60])
     print("no overlaps" if not R else "OVERLAPS"); sys.exit(bool(R))

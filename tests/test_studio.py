@@ -71,4 +71,4 @@ def test_shorts_rules_keep_the_danger_on():
 def test_silent_film_story_and_sound(tmp_path):
     from silent.film import Film,check; from silent.sound import mix,MAP
     for p in glob.glob(os.path.join(os.path.dirname(__file__),"..","stories","silent","*.json")):
-        st=json.load(open(p)); assert check(st)==[]; f=Film(st); assert all(n in MAP for _,n,_,_ in f.sfx); mix(f,str(tmp_path/"a.wav")); assert (tmp_path/"a.wav").stat().st_size>1e6
+        st=json.load(open(p)); assert check(st)==[]; from silent.obby import Obby; f=(Obby if st.get("film")=="obby" else Film)(st); assert all(n in MAP or n in getattr(f,"SOUNDS",{}) for _,n,_,_ in f.sfx); mix(f,str(tmp_path/"a.wav")); assert (tmp_path/"a.wav").stat().st_size>1e6

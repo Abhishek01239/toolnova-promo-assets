@@ -58,3 +58,5 @@ One unbroken take through the player's eyes, two hands, one title line, music an
 Rule from the channel owner: as in the real game, nothing may ever stick into anything else. `python3 backend/silent/overlap.py story.json` finds overlaps between creature, hands, held and thrown things, blocks and house; the render refuses to start while there is one.
 Example: `stories/silent/munch_moon.json`. Code: `backend/silent/film.py` (story, camera, hands, world), `backend/silent/sound.py` (sounds and music), Munch: `backend/footage/actors.py`.
 In voice stories Munch is available as the actions monster, chomp, roar, feed, monster_falls (`stories/munch.json`).
+
+Roblox-style silent films: `stories/silent/trophy.json` (`"film":"obby"`), code `backend/silent/obby.py`, plastic avatars and trees `backend/plastic/`. Third person, one take, own characters, no game assets or logos.

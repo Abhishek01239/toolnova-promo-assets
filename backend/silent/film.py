@@ -236,6 +236,7 @@ def _moon():
 _moon()
 # -------------------------------------------------------------------- story check, title, output
 def check(st):
+    if st.get('film')=='obby': from silent.obby import check as c; return c(st)
     e=[]; B_=st.get("beats") or []; T_=st.get("title_lines") or []
     if not 1<=len(T_)<=2 or any(len(x)>24 for x in T_): e.append("title_lines: 1 or 2 lines, at most 24 characters each")
     for i,q in enumerate(B_):
@@ -260,7 +261,9 @@ def main():
     st=json.load(open(a.story)); e=check(st)
     if a.check or e: print("OK" if not e else "\n".join(e)); sys.exit(bool(e))
     from PIL import Image
-    f=Film(st)
+    F=Film
+    if st.get('film')=='obby': from silent.obby import Obby as F
+    f=F(st)
     if a.stills:
         f.setup(W//3,H//3,2); ts=[float(x) for x in a.stills.split(",")] if a.stills!="auto" else list(np.arange(0,f.dur,f.dur/24)); n=8; o=Image.new("RGB",(n*270,(len(ts)+n-1)//n*360))
         for i,t in enumerate(ts): o.paste(Image.fromarray(f.frame(t)).resize((270,360)),(i%n*270,i//n*360))
@@ -276,7 +279,7 @@ def main():
             p.stdin.close(); assert p.wait()==0; os.replace(fn+".tmp.mp4",fn); print("piece",j,flush=True)
         return
     from silent.sound import mix; from silent.overlap import scan
-    if not os.path.exists(d+'/000.mp4'): bad=scan(Film(st),.05); assert not bad,f'things overlap, fix the story or the action first: {bad}'
+    if not os.path.exists(d+'/000.mp4'): bad=scan(F(st),.05); assert not bad,f'things overlap, fix the story or the action first: {bad}'
     mix(f,d+"/mix.wav"); P_=[subprocess.Popen([sys.executable,__file__,a.story,a.out,"--fps",str(a.fps),"--part",f"{i}/2"]) for i in(0,1)]; assert all([p.wait()==0 for p in P_])
     open(d+"/l.txt","w").write("".join(f"file {j:03d}.mp4\n" for j in range(len(segs)))); subprocess.run(["ffmpeg","-y","-v","error","-f","concat","-i",d+"/l.txt","-i",d+"/mix.wav","-map","0:v","-map","1:a","-c:v","libx264","-crf","19","-preset","fast","-maxrate","20M","-bufsize","40M","-pix_fmt","yuv420p","-af","loudnorm=I=-14.5:TP=-2,aresample=48000,alimiter=limit=0.75:level=false","-c:a","aac","-b:a","256k","-shortest","-movflags","+faststart",a.out],check=True); print("done",a.out)
 if __name__=="__main__": main()

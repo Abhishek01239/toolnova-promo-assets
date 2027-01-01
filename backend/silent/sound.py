@@ -110,7 +110,7 @@ def music(f):
         m=mo[0]+1.4; o.add(mo[0]+.1,pad(45,1.4,700),.08); o.add(mo[0]+.1,pad(51,1.4,900),.05); [o.add(m+1.45,x,g) for x,g in((sub(29,1.3),.4),(pad(41,1.4,500),.09),(pad(47,1.4,700),.06))]; o.add(m+1.5,box_(83,1.2),.12)
     return A.reverb(o.buf,1.5,.16)[:int(f.dur*SR)]
 def mix(f,out):
-    n=int(f.dur*SR); M=music(f); S=np.zeros((n,2)); t=np.arange(n)/SR; db=lambda x:10**(x/20)
+    n=int(f.dur*SR); M=f.music() if hasattr(f,'music') else music(f); S=np.zeros((n,2)); t=np.arange(n)/SR; db=lambda x:10**(x/20)
     nt=next((a for a,_,k in f.ends.values() if k=="night"),f.dur)     # air: a little wind, birds by day
     w=lp(N(1,n),420)*(.6+.4*np.sin(PI2*.13*t))*.5; S+=A.stereo(w/np.abs(w).max(),width=.6)*db(-30); r=np.random.default_rng(12); q=.8
     while q<nt-1.5:
@@ -118,11 +118,12 @@ def mix(f,out):
         for j in range(int(r.integers(2,5))): x=np.sin(phase(b*(1+.18*np.sin(np.pi*u/.09)*r.choice([-1,1]))))*np.sin(np.pi*u/.09)**2; i=int((q+j*.13)*SR); k=min(len(x),n-i); S[i:i+k]+=A.stereo(x[:k],r.uniform(-.7,.7))*db(-33)
         q+=r.uniform(1.6,3.6)
     for a,name,g,k in f.sfx:
-        x=MAP[name](a+1,**k); x=x if x.ndim==2 else A.stereo(x); x=x/(np.abs(x).max()+1e-9)*db(g); i=int(a*SR); m=min(len(x),n-i)
+        x=(getattr(f,'SOUNDS',{}).get(name) or MAP[name])(a+1,**k); x=x if x.ndim==2 else A.stereo(x); x=x/(np.abs(x).max()+1e-9)*db(g); i=int(a*SR); m=min(len(x),n-i)
         if m>0: S[i:i+m]+=x[:m]
     e=A.envelope(S,.005,.22); duck=1-.55*np.clip(e*1.5,0,1); cut=np.ones(n)                # music steps back for the big noises and stops dead for the best jokes
     for a,b,k in f.ends.values():
         if k=="boom": cut*=np.interp(t,[a-.02,a+.05,b-.25,b+.1],[1,0,0,1])
         if k=="eat_moon": cut*=np.interp(t,[a+1.38,a+1.42,a+2.7,a+2.75],[1,0,0,1])
         if k=="roar": cut*=np.interp(t,[a,a+.1,b-.3,b],[1,.35,.35,1])
+    for a,b,lv in getattr(f,'quiet',[]): cut*=np.interp(t,[a-.02,a+.04,b-.04,b],[1,lv,lv,1])
     X=S*.95+M/(np.abs(M).max()+1e-9)*db(-4.5)*(duck*cut)[:,None]; X=np.tanh(X*1.15)/np.tanh(1.15); X*=.92/np.abs(X).max(); k=int(.12*SR); X[-k:]*=np.linspace(1,0,k)[:,None]; A.write_wav(out,X)

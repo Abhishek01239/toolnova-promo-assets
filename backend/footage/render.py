@@ -35,14 +35,14 @@ void main(){ float a=ig.y; vec2 d=q.z<0.5?vec2(0.707,0.707):vec2(-0.707,0.707); 
   float k=q.y*0.06*ip.w; w.x+=k*sin(time*1.6+ip.x*0.9+ip.z*0.7); w.z+=k*0.6*sin(time*1.2+ip.x*0.6);
   vuv=uv; vl=it.w; vn=vec3(0,1,0); vli=vec3(mix(0.62,1.0,q.y),ig.x,0.0); vt=it.xyz; wp=w; gl_Position=(depthonly>0.5?lvp:vp)*vec4(w,1.0); }"""
 FS=COMMON+"""
-in vec2 vuv; flat in float vl; in vec3 vn,vli,vt,wp; out vec4 o; uniform float cut;
+in vec2 vuv; flat in float vl; in vec3 vn,vli,vt,wp; out vec4 o; uniform float cut,plast;
 void main(){ vec4 t=texture(tex,vec3(vuv,vl)); if(t.a<cut) discard; vec3 al=pow(t.rgb,vec3(2.2))*vt; vec3 n=normalize(vn);
   if(vli.z>1.5){ o=vec4(fogged(al*1.55,wp),1.0); return; }
   vec3 q=n*n; float fa=q.y*(n.y>0.0?1.0:0.50)+q.x*0.72+q.z*0.86; float nl=max(dot(n,sund),0.0); float s=nl>0.0?shadow(wp,n):0.0;
   float sk=vli.y*vli.y*0.92+0.08; float bl=clamp(vli.z,0.0,1.0); bl=bl*bl*1.25;
   vec3 bounce=vec3(0.10,0.09,0.06)*(1.0-abs(n.y))*vli.y;
   vec3 L=(amb*sk*fa+bounce)*vli.x+sunc*(nl*0.80+0.20*step(0.001,nl))*s*mix(vli.x,1.0,0.55)+vec3(1.30,0.82,0.44)*bl*mix(vli.x,1.0,0.5)*mix(fa,1.0,0.5);
-  float lg=exp(-max(wp.y-lavay,0.0)/4.5)*lavak; L+=vec3(1.35,0.52,0.14)*lg*(q.y*(n.y<0.0?1.3:0.10)+(q.x+q.z)*0.75); vec3 c=al*L; if(wp.y<lavay) c=vec3(1.0,0.35,0.05); o=vec4(fogged(c,wp),1.0); }"""
+  float lg=exp(-max(wp.y-lavay,0.0)/4.5)*lavak; L+=vec3(1.35,0.52,0.14)*lg*(q.y*(n.y<0.0?1.3:0.10)+(q.x+q.z)*0.75); vec3 c=al*L; if(plast>0.5){ vec3 vd=normalize(cam-wp); c+=sunc*pow(max(dot(n,normalize(sund+vd)),0.0),60.0)*0.28*s; c+=al*amb*pow(1.0-max(dot(n,vd),0.0),3.0)*0.35; } if(wp.y<lavay) c=vec3(1.0,0.35,0.05); o=vec4(fogged(c,wp),1.0); }"""
 DFS="""#version 330
 uniform sampler2DArray tex; in vec2 vuv; flat in float vl; void main(){ if(texture(tex,vec3(vuv,vl)).a<0.4) discard; }"""
 FUL="#version 330\nin vec2 p; out vec2 v; void main(){ v=p*0.5+0.5; gl_Position=vec4(p,1.0,1.0); }"
@@ -103,9 +103,9 @@ def clouds(seed=3,y=0,n=170,cell=12,th=4.,cover=.64):
         i=np.nonzero(~P[c[:,0]+1+dx,c[:,1]+1+dz])[0]; a,b,cc,d=f(i); q(V(a,Y1[i],b),V(cc,Y1[i],d),V(cc,Y0[i],d),V(a,Y0[i],b),s)
     return np.concatenate(o).astype(np.float32)
 class Renderer:
-    def __init__(s,w=1080,h=1920,shadow=4096,samples=4):
+    def __init__(s,w=1080,h=1920,shadow=4096,samples=4,tiles=None):
         c=s.c=M.create_standalone_context(backend="egl"); s.w,s.h=w,h; s.samples=samples
-        s.tex=c.texture_array((16,16,len(ARR)),4,np.stack(ARR).tobytes()); s.tex.build_mipmaps(0,3); s.tex.filter=(M.NEAREST_MIPMAP_LINEAR,M.NEAREST); s.tex.repeat_x=s.tex.repeat_y=False
+        A_=np.stack(ARR if tiles is None else tiles); s.tex=c.texture_array((A_.shape[2],A_.shape[1],len(A_)),4,A_.tobytes()); s.tex.build_mipmaps(0,3 if tiles is None else 5); s.tex.filter=(M.NEAREST_MIPMAP_LINEAR,M.NEAREST) if tiles is None else (M.LINEAR_MIPMAP_LINEAR,M.LINEAR); s.tex.repeat_x=s.tex.repeat_y=False; s.plast=0. if tiles is None else 1.
         P=lambda v,f:c.program(vertex_shader=v,fragment_shader=f); s.p=P(VS,FS); s.d=P(VS,DFS); s.pp=P(PVS,FS); s.pd=P(PVS,DFS); s.sk=P(FUL,SKY); s.cl=P(CVS,CFS); s.wa=P(WVS,WFS); s.bb=P(BVS,BFS); s.po=P(FUL,POSTF); s.bl=P(FUL,BLUR); s.fi=P(FUL,FIN); s.br=P(FUL,BRI)
         f=c.buffer(np.array([-1,-1,3,-1,-1,3],"f4").tobytes()); s.full={k:c.vertex_array(k,[(f,"2f","p")]) for k in(s.sk,s.po,s.bl,s.fi,s.br)}
         s.ms=c.framebuffer([c.renderbuffer((w,h),4,samples=samples,dtype="f2")],c.depth_renderbuffer((w,h),samples=samples))
@@ -148,7 +148,7 @@ class Renderer:
         if sc.get("plants"): sc["plants"][2].render(instances=sc["plants"][3])
         N_=s.mesh(sc["hands"]) if sc.get("hands") is not None and len(sc["hands"]) else None
         V=look(eye,cam["target"],cam.get("roll",0)); vp=persp(cam.get("fov",45),s.w/s.h,.08,1600)@V; iv=np.linalg.inv(vp); under=1. if sc.get("sea") is not None and eye[1]<sc["sea"] else 0.
-        fog=pr["fog"] if not under else (0,34); K=dict(vp=vp,ivp=iv,lvp=lvp,cam=eye,time=float(t),sund=sun,sunc=pr["sunc"],amb=pr["amb"],zen=pr["zen"],mid=pr["mid"],hor=pr["hor"],fog=fog,disc=pr["disc"],stars=pr.get("stars",1. if sc.get("preset")=="night" else 0.),lavay=sc.get("lavay",-999.),lavak=sc.get("lavak",0.),tex=0,shad=1,cut=.4,depthonly=0.,res=(s.w,s.h),deep=sc.get("deep",(.030,.105,.50)),shallow=sc.get("shallow",(.085,.27,.70)),under=under,soft=sc.get("soft",0.),cc=pr["cloud"])
+        fog=pr["fog"] if not under else (0,34); K=dict(plast=s.plast,vp=vp,ivp=iv,lvp=lvp,cam=eye,time=float(t),sund=sun,sunc=pr["sunc"],amb=pr["amb"],zen=pr["zen"],mid=pr["mid"],hor=pr["hor"],fog=fog,disc=pr["disc"],stars=pr.get("stars",1. if sc.get("preset")=="night" else 0.),lavay=sc.get("lavay",-999.),lavak=sc.get("lavak",0.),tex=0,shad=1,cut=.4,depthonly=0.,res=(s.w,s.h),deep=sc.get("deep",(.030,.105,.50)),shallow=sc.get("shallow",(.085,.27,.70)),under=under,soft=sc.get("soft",0.),cc=pr["cloud"])
         if under: w=np.array(K["deep"])*1.0; K.update(zen=tuple(w*1.5),mid=tuple(w*1.25),hor=tuple(w*1.05),disc=0.,amb=(.30,.46,.72),sunc=(.42,.55,.62))
         for p in(s.p,s.pp,s.sk,s.cl,s.wa,s.bb,s.po): s.u(p,**K)
         s.ms.use(); s.ms.clear(0,0,0,1,depth=1.); s.sd.use(1); c.enable(M.DEPTH_TEST); soft=sc.get('soft',0.)>0 and not sc.get('clouds')
