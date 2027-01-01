@@ -240,6 +240,7 @@ def kind(st):
     k=st.get('film')
     if k=='obby': from silent.obby import Obby as F
     elif k=='song': from silent.song import Song as F
+    elif k=='stick': from silent.stick import Stick as F
     else: F=Film
     return F
 def check(st):
@@ -271,8 +272,8 @@ def main():
     F=kind(st)
     f=F(st)
     if a.stills:
-        f.setup(W//3,H//3,2); ts=[float(x) for x in a.stills.split(",")] if a.stills!="auto" else list(np.arange(0,f.dur,f.dur/24)); n=8; o=Image.new("RGB",(n*270,(len(ts)+n-1)//n*360))
-        for i,t in enumerate(ts): o.paste(Image.fromarray(f.frame(t)).resize((270,360)),(i%n*270,i//n*360))
+        f.setup(W//3,H//3,2); ts=[float(x) for x in a.stills.split(",")] if a.stills!="auto" else list(np.arange(0,f.dur,f.dur/24)); n=8; ch=480 if getattr(f,'full',0) else 360; o=Image.new("RGB",(n*270,(len(ts)+n-1)//n*ch))
+        for i,t in enumerate(ts): o.paste(Image.fromarray(f.frame(t)).resize((270,ch),Image.LANCZOS),(i%n*270,i//n*ch))
         o.save(a.out); print(f"{f.dur:.1f}s",[(round(x,1),n_) for x,_,n_ in f.ends.values()]); return
     import time; d=a.out+".parts"; os.makedirs(d,exist_ok=True); N=round(f.dur*a.fps); k=4*a.fps; segs=[(i,min(i+k,N)) for i in range(0,N,k)]
     if a.part:                                                          # worker: renders its share, finished pieces are kept
@@ -281,7 +282,10 @@ def main():
             fn=f"{d}/{j:03d}.mp4"
             if j%n!=i or os.path.exists(fn): continue
             p=subprocess.Popen(["ffmpeg","-y","-v","error","-f","rawvideo","-pix_fmt","rgb24","-s","1080x1920","-r",str(a.fps),"-i","-","-c:v","libx264","-preset","veryfast","-crf","17","-pix_fmt","yuv420p",fn+".tmp.mp4"],stdin=subprocess.PIPE)
-            for q in range(x,y): bg[PY:PY+H]=f.frame(q/a.fps); p.stdin.write(bg.tobytes())
+            full=getattr(f,'full',0)
+            for q in range(x,y):
+                if full: p.stdin.write(f.frame(q/a.fps).tobytes())
+                else: bg[PY:PY+H]=f.frame(q/a.fps); p.stdin.write(bg.tobytes())
             p.stdin.close(); assert p.wait()==0; os.replace(fn+".tmp.mp4",fn); print("piece",j,flush=True)
         return
     from silent.sound import mix; from silent.overlap import scan
