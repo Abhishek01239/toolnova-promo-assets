@@ -97,10 +97,26 @@ class Song(Obby):
         return o
     def heading(s,t):
         g=np.linspace(-.55,.55,15); k=np.exp(-(g/.42)**2); k/=k.sum(); d=sum((s.a.pos(min(t+q,s.tend-.5)+.05)-s.a.pos(min(t+q,s.tend-.5)-.05))*w for q,w in zip(g,k)); d[1]=0; return d/max(np.linalg.norm(d),1e-6)
+    def zoom(s,t):
+        """like the game camera: it comes closer when a block would stand between it and him"""
+        if not hasattr(s,"_z"):
+            s._z=(np.array([0.,s.dur]),np.ones(2)); g=np.arange(0,s.tend,.04); B=obb(s.PB); C=np.array([b[0] for b in B]); q=[]
+            for u in g:
+                k=np.searchsorted(s.tn,u); best=.58
+                for z in(1.,.9,.8,.72,.65,.58):
+                    s._z=(np.array([0.,s.dur]),np.full(2,z)); E,_=s.view(u); p=s.a.pos(u)+V(0,3.2,0); L_=E+(p-E)*np.linspace(-.06,.86,22)[:,None]; ok=True
+                    for i in np.nonzero(np.linalg.norm(C-(E+p)/2,axis=1)<15)[0]:
+                        if abs(i-k)<5: continue
+                        c,A_,h=B[i]; d=np.abs((L_-c)@A_.T)-h; 
+                        if np.linalg.norm(np.maximum(d,0),axis=1).min()<1.5: ok=False; break
+                    if ok: best=z; break
+                q.append(best)
+            q=np.array(q); n=14; q=np.array([q[max(0,i-n):i+n+1].min() for i in range(len(q))]); k=np.exp(-(np.arange(-16,17)/8.)**2); q=np.convolve(np.pad(q,16,mode="edge"),k/k.sum(),"valid"); s._z=(g,q)
+        return float(np.interp(t,*s._z)) if t<s.tend else float(s._z[1][-1])
     def view(s,t):
         """high camera behind him; on the dive it falls with him and looks straight down the tower"""
         cyl=lambda p,y,r,h:p+V(-np.sin(y)*r,h,-np.cos(y)*r); mix=lambda a,b,u:a+((b-a+PI)%(2*PI)-PI)*u
-        t0=min(t,s.tend+.0); g=np.linspace(-.32,.32,9); k=np.exp(-(g/.2)**2); k/=k.sum(); an=sum(s.a.pos(min(t0+q,s.tend+.02))*w for q,w in zip(g,k)); gg=np.linspace(-.7,.7,15); k=np.exp(-(gg/.5)**2); k/=k.sum(); an[1]=sum(s.a.pos(min(t0+q,s.tend+.02))[1]*w for q,w in zip(gg,k)); f=s.heading(t0); E=an-f*10.6+V(0,11.4,0)+np.cross(f,(0,1,0))*1.6; L_=an+f*3.6+V(0,1.9,0)
+        t0=min(t,s.tend+.0); g=np.linspace(-.32,.32,9); k=np.exp(-(g/.2)**2); k/=k.sum(); an=sum(s.a.pos(min(t0+q,s.tend+.02))*w for q,w in zip(g,k)); gg=np.linspace(-.7,.7,15); k=np.exp(-(gg/.5)**2); k/=k.sum(); an[1]=sum(s.a.pos(min(t0+q,s.tend+.02))[1]*w for q,w in zip(gg,k)); f=s.heading(t0); z=s.zoom(t0); E=an-f*10.6*z+V(0,1.9+9.5*z,0)+np.cross(f,(0,1,0))*1.6; L_=an+f*3.6+V(0,1.9,0)
         if t>s.tend-.3:
             u=ss((t-s.tend+.3)/1.25); y=mix(float(np.arctan2(f[0],f[2])),-PI*.75,u); p=an*(1-u)+s.a.pos(min(t,s.hit))*u; E=cyl(p,y,10.6-.6*u,11.4-1.5*u); L_=p+V(np.sin(y),0,np.cos(y))*(3.6-1.6*u)+V(0,1.9,0)
         if t>s.open:
