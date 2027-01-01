@@ -265,5 +265,5 @@ def main():
         return
     from silent.sound import mix
     mix(f,d+"/mix.wav"); P_=[subprocess.Popen([sys.executable,__file__,a.story,a.out,"--fps",str(a.fps),"--part",f"{i}/2"]) for i in(0,1)]; assert all([p.wait()==0 for p in P_])
-    open(d+"/l.txt","w").write("".join(f"file {j:03d}.mp4\n" for j in range(len(segs)))); subprocess.run(["ffmpeg","-y","-v","error","-f","concat","-i",d+"/l.txt","-i",d+"/mix.wav","-map","0:v","-map","1:a","-c:v","libx264","-crf","19","-preset","fast","-maxrate","20M","-bufsize","40M","-pix_fmt","yuv420p","-af","loudnorm=I=-14:TP=-1.5,aresample=48000","-c:a","aac","-b:a","256k","-shortest","-movflags","+faststart",a.out],check=True); print("done",a.out)
+    open(d+"/l.txt","w").write("".join(f"file {j:03d}.mp4\n" for j in range(len(segs)))); subprocess.run(["ffmpeg","-y","-v","error","-f","concat","-i",d+"/l.txt","-i",d+"/mix.wav","-map","0:v","-map","1:a","-c:v","libx264","-crf","19","-preset","fast","-maxrate","20M","-bufsize","40M","-pix_fmt","yuv420p","-af","loudnorm=I=-14.5:TP=-2,aresample=48000,alimiter=limit=0.75:level=false","-c:a","aac","-b:a","256k","-shortest","-movflags","+faststart",a.out],check=True); print("done",a.out)
 if __name__=="__main__": main()
