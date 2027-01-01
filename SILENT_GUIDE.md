@@ -14,13 +14,14 @@ The channel makes only Minecraft-style and Roblox-style films like these three. 
 3. Every visible action has its own sound at the exact moment, and the music fits the action (landings and hits on the beat; silence before a joke lands).
 4. One unbroken take, 60 fps, 18-32 seconds, understood with the sound off. The last frame leads into the first.
 5. Own characters and art. No game logos, no Creeper, Steve or other known characters, no noob/bacon avatars, no copied video.
-6. Music: own, or a tune by a composer who died before 1926, played by our own synths.
+6. Every Short is totally different from all earlier ones: new hero, story, tune and ending every time; new place, colours and kind of story compared with the last six.
+7. Music: own, or a tune by a composer who died before 1926, played by our own synths.
 
 ## A Minecraft-style film
 Same engine, new story. `python3 backend/silent/film.py --actions` lists ready actions (only `munch_moon.json` uses them all: a new film needs NEW actions, not the same ones in another order). Subclass `Film` in a new file `backend/silent/<name>.py`:
 - an action is a method `a_<name>(s,t,d,q,i)` (start second, length, its beat from the story, index). It only writes keyframes: `s.reach(hand,t,point)`, `s.grow(t,size)`, `s.spin(t,yaw)`, `s.hopto(t,d,to)`, `s.crumbs(...)`, and sounds `s.S(t,"name",dB)`.
 - its length and description go into `DUR` and `ACTIONS` (module `silent.film`).
-Munch may come back as the hero of a new story; a different original creature or none is fine too.
+Munch does not come back: every film has a new hero.
 
 ## A Roblox-style film
 Subclass `Obby` in `backend/silent/<name>.py` (song.py is the best example, 175 lines) and override what differs: `story` (the man's path with `Mover.go`, sounds, `s.dur`), `solid` and `scenery` (fixed meshes), `moving(t)` (moving meshes), `view(t)`/`frame(t)` (camera), `groups(t)` (see below), `music()` (stereo array, `SR` samples a second), `SOUNDS` (own sounds by name).
