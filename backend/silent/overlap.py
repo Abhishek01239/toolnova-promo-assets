@@ -36,6 +36,7 @@ def scan(f,step=.1,lim=.03):
             for k,v in f.clash(float(t)).items():
                 if v>lim: R.setdefault(k,[]).append((round(float(t),2),round(v,2)))
         return R
+    if hasattr(f,"groups") and not any(f.groups(float(t)) for t in np.linspace(0,f.dur*.95,9)): return {"no_check_written":[(0.,1.)]}      # a film must say what may not touch
     if hasattr(f,"groups"):                                            # films that describe their own pairs
         for t in np.arange(0,f.dur,step):
             for k,(X,Y) in f.groups(float(t)).items():

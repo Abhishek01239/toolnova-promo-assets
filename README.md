@@ -60,3 +60,5 @@ Example: `stories/silent/munch_moon.json`. Code: `backend/silent/film.py` (story
 In voice stories Munch is available as the actions monster, chomp, roar, feed, monster_falls (`stories/munch.json`).
 
 Roblox-style silent films: `stories/silent/trophy.json` (`"film":"obby"`), code `backend/silent/obby.py`, plastic avatars and trees `backend/plastic/`. Third person, one take, own characters, no game assets or logos.
+
+**New silent films: read `SILENT_GUIDE.md`.** Setup for silent films only: `NO_DASHBOARD=1 NO_VOICE=1 bash scripts/setup.sh`.

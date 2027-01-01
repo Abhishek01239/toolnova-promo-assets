@@ -241,6 +241,7 @@ def kind(st):
     if k=='obby': from silent.obby import Obby as F
     elif k=='song': from silent.song import Song as F
     elif k=='stick': from silent.stick import Stick as F
+    elif k: import importlib; F=importlib.import_module('silent.'+k).FILM      # any new film: backend/silent/<name>.py with FILM = the class
     else: F=Film
     return F
 def check(st):

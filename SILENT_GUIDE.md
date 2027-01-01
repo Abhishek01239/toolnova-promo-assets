@@ -1,0 +1,37 @@
+# How to make a new silent Short (no voice)
+The channel makes only Minecraft-style and Roblox-style films like these three. Watch them as code before writing anything:
+| Film | Story | Code |
+|---|---|---|
+| Munch (Minecraft style, first person) | `stories/silent/munch_moon.json` | `backend/silent/film.py` |
+| The trophy runs away (Roblox style) | `stories/silent/trophy.json` | `backend/silent/obby.py` |
+| Musical tower (Roblox style) | `stories/silent/song_tower.json` | `backend/silent/song.py` |
+
+`stick.py` is not wanted on the channel. Use its `clash` idea if it helps, never its look.
+
+## Owner's rules
+1. No voice, no spoken or captioned words. Only the title lines on top (1-2 lines, 24 characters each).
+2. Nothing may ever stick into anything else, as in the real game. Also check what the program does not know about: a limb in a wall, a foot under the floor, a held thing in a face.
+3. Every visible action has its own sound at the exact moment, and the music fits the action (landings and hits on the beat; silence before a joke lands).
+4. One unbroken take, 60 fps, 18-32 seconds, understood with the sound off. The last frame leads into the first.
+5. Own characters and art. No game logos, no Creeper, Steve or other known characters, no noob/bacon avatars, no copied video.
+6. Music: own, or a tune by a composer who died before 1926, played by our own synths.
+
+## A Minecraft-style film
+Same engine, new story. `python3 backend/silent/film.py --actions` lists ready actions (only `munch_moon.json` uses them all: a new film needs NEW actions, not the same ones in another order). Subclass `Film` in a new file `backend/silent/<name>.py`:
+- an action is a method `a_<name>(s,t,d,q,i)` (start second, length, its beat from the story, index). It only writes keyframes: `s.reach(hand,t,point)`, `s.grow(t,size)`, `s.spin(t,yaw)`, `s.hopto(t,d,to)`, `s.crumbs(...)`, and sounds `s.S(t,"name",dB)`.
+- its length and description go into `DUR` and `ACTIONS` (module `silent.film`).
+Munch may come back as the hero of a new story; a different original creature or none is fine too.
+
+## A Roblox-style film
+Subclass `Obby` in `backend/silent/<name>.py` (song.py is the best example, 175 lines) and override what differs: `story` (the man's path with `Mover.go`, sounds, `s.dur`), `solid` and `scenery` (fixed meshes), `moving(t)` (moving meshes), `view(t)`/`frame(t)` (camera), `groups(t)` (see below), `music()` (stereo array, `SR` samples a second), `SOUNDS` (own sounds by name).
+
+## The file's contract
+- Story JSON: `{"film":"<name>","title":"...","title_lines":["...","..."]}`. The module ends with `FILM = <class>`.
+- The class has `dur`, `sfx`, `ends`, `setup(w,h,samples)`, `frame(t)` -> uint8 picture, and `groups(t)` -> `{"man_wall": (boxes A, boxes B), ...}` with EVERY pair that could touch: man/thing with floor, blocks, traps, moving parts, and each other. A film without it is refused.
+
+## Work in this order
+1. `film.py story.json out.png --stills 0,1,2,...` and LOOK at the picture; fix; repeat. Most time goes here. Look at 24-32 moments over the whole film, then at the fast parts 0.1 s apart.
+2. `python3 backend/silent/overlap.py story.json .0333` must print "no overlaps".
+3. `python3 backend/silent/film.py story.json out.mp4 > run.log 2>&1` in the background (3-25 minutes on 2 cores; finished pieces in `out.mp4.parts` are kept, delete a piece to redo it).
+4. Look at a contact sheet of the finished film, and compare the last frame with the first.
+5. Loudness -13 to -16 LUFS. If a melody is played, measure a few notes with an FFT.
