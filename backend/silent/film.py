@@ -235,8 +235,15 @@ def _moon():
     im[...,:3]*=r.uniform(.97,1.03,(16,16,1)); add("moonb",im)
 _moon()
 # -------------------------------------------------------------------- story check, title, output
+def kind(st):
+    """which film class a story needs"""
+    k=st.get('film')
+    if k=='obby': from silent.obby import Obby as F
+    elif k=='song': from silent.song import Song as F
+    else: F=Film
+    return F
 def check(st):
-    if st.get('film')=='obby': from silent.obby import check as c; return c(st)
+    if st.get('film'): from silent.obby import check as c; return c(st)
     e=[]; B_=st.get("beats") or []; T_=st.get("title_lines") or []
     if not 1<=len(T_)<=2 or any(len(x)>24 for x in T_): e.append("title_lines: 1 or 2 lines, at most 24 characters each")
     for i,q in enumerate(B_):
@@ -261,8 +268,7 @@ def main():
     st=json.load(open(a.story)); e=check(st)
     if a.check or e: print("OK" if not e else "\n".join(e)); sys.exit(bool(e))
     from PIL import Image
-    F=Film
-    if st.get('film')=='obby': from silent.obby import Obby as F
+    F=kind(st)
     f=F(st)
     if a.stills:
         f.setup(W//3,H//3,2); ts=[float(x) for x in a.stills.split(",")] if a.stills!="auto" else list(np.arange(0,f.dur,f.dur/24)); n=8; o=Image.new("RGB",(n*270,(len(ts)+n-1)//n*360))

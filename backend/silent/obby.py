@@ -58,7 +58,7 @@ class Mover:
             if t>=q[0]: return q
         return s.S[0]
     def pos(s,t):
-        a,b,k,p,q,h=s.seg(t); u=np.clip((t-a)/max(b-a,1e-6),0,1); u=ss(u) if k=="ease" else u*u if k=="drop" else u; return p+(q-p)*u+V(0,4*h*u*(1-u),0)
+        a,b,k,p,q,h=s.seg(t); u=np.clip((t-a)/max(b-a,1e-6),0,1); u=ss(u) if k=="ease" else .42*u+.58*u*u if k=="fall" else u*u if k=="drop" else u; return p+(q-p)*u+V(0,4*h*u*(1-u),0)
     def w(s,t,k,r=.07): return float(np.mean([s.seg(t+d)[2] in k for d in np.linspace(-r,r,5)]))
     def prep(s,d): g=np.arange(0,d+1,.02); P=np.array([s.pos(t) for t in g]); s._g,s._d=g,np.r_[0,np.cumsum(np.hypot(*np.diff(P[:,[0,2]],axis=0).T))]
     def dist(s,t): return float(np.interp(t,s._g,s._d))
@@ -149,7 +149,7 @@ class Obby:
     def shiftlog(s,n0,dy):
         if K.LOG is not None: K.LOG[n0:]=[(Tr(0,dy,0)@m,z,o) for m,z,o in K.LOG[n0:]]
     def man(s,t):
-        a=s.a; p=a.pos(t); y=float(a.yaw(t)[0]); ru=a.w(t,("run",)); ez=a.w(t,("ease",)); ju=a.w(t,("jump",)); dr=a.w(t,("drop",)); f=next(n for k,n in reversed(s.face) if t>=k); li=float(s.lie(t)[0]); fw=float(s.fwd(t)[0]); po=dict(t=t,walk=ru+.45*ez,walk_phase=a.dist(t)*(.62 if ru else 1.9),arms_up=max(ju,dr)*(1. if fw<.3 else 0.)); po.update(fwd=fw,spread=float(s.spread(t)[0])) if fw>.01 else None
+        a=s.a; p=a.pos(t); y=float(a.yaw(t)[0]); ru=a.w(t,("run",)); ez=a.w(t,("ease",)); ju=a.w(t,("jump",)); dr=a.w(t,("drop","fall")); f=next(n for k,n in reversed(s.face) if t>=k); li=float(s.lie(t)[0]); fw=float(s.fwd(t)[0]); po=dict(t=t,walk=ru+.45*ez,walk_phase=a.dist(t)*(.62 if ru else 1.9),arms_up=max(ju,dr)*(1. if fw<.3 else 0.)); po.update(fwd=fw,spread=float(s.spread(t)[0])) if fw>.01 else None
         if s.win+.3<t<s.letgo: po["bounce"]=min(1.,(t-s.win-.3)*4)*min(1.,max(0.,(s.letgo-.25-t)*6))
         if s.letgo+.15<t<s.fly[0]: po["head_pitch"]=-.5*min(1,(t-s.letgo-.15)*8)
         n0=len(K.LOG) if K.LOG is not None else 0; bo=abs(np.sin(t*7.0))*.35*po.get("bounce",0.); q=K.avatar(LOOK,tuple(p),y,po,f); r=Tr(p[0],p[1]+bo,p[2])@rot_y(y); q=K.cat([q,rbox((1.5,1.6,.62),"red",.22,matrix=r,offset=(0,3.0,-.83),n=4),rbox((1.1,.7,.2),"dark_red",.09,matrix=r,offset=(0,2.72,-1.23),n=3)]); M=None

@@ -46,8 +46,6 @@ def scan(f,step=.1,lim=.03):
             if v>lim: R.setdefault(k,[]).append((round(float(t),2),round(v,2)))
     return R
 if __name__=="__main__":
-    from silent.film import Film; st=json.load(open(sys.argv[1]))
-    if st.get('film')=='obby': from silent.obby import Obby as Film
-    f=Film(st); R=scan(f,float(sys.argv[2]) if len(sys.argv)>2 else .1)
+    from silent.film import kind; st=json.load(open(sys.argv[1])); f=kind(st)(st); R=scan(f,float(sys.argv[2]) if len(sys.argv)>2 else .1)
     for k,v in R.items(): print(k,len(v),v[:60])
     print("no overlaps" if not R else "OVERLAPS"); sys.exit(bool(R))
