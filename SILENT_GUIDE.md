@@ -12,7 +12,7 @@ The channel makes only Minecraft-style and Roblox-style films like these three. 
 1. No voice, no spoken or captioned words. Only the title lines on top (1-2 lines, 24 characters each).
 2. Nothing may ever stick into anything else, as in the real game. Also check what the program does not know about: a limb in a wall, a foot under the floor, a held thing in a face.
 3. Every visible action has its own sound at the exact moment, and the music fits the action (landings and hits on the beat; silence before a joke lands).
-4. One unbroken take, 60 fps, 18-32 seconds, understood with the sound off. The last frame leads into the first.
+4. One unbroken take, 60 fps, 18-32 seconds, understood with the sound off. The last frame leads into the first by something that happens in the story (a door, a fall, a fly past, something that fills the picture), never by fading two pictures into each other: a fade shows two heroes at once. Things that hang or stand in a group keep a clear gap in the picture too, so that nothing even looks stuck together.
 5. Own characters and art. No game logos, no Creeper, Steve or other known characters, no noob/bacon avatars, no copied video.
 6. Every Short is totally different from all earlier ones: new hero, story, tune and ending every time; new place, colours and kind of story compared with the last six.
 7. Music: own, or a tune by a composer who died before 1926, played by our own synths.
