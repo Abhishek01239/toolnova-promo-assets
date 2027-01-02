@@ -8,6 +8,23 @@ The channel makes only Minecraft-style and Roblox-style films like these three. 
 
 `stick.py` is not wanted on the channel. Use its `clash` idea if it helps, never its look.
 
+## Rule 0: it must LOOK LIKE THE GAME
+The owner refused "One Hop = One Cupcake" (a round penguin chef, cupcakes, conveyor belts): "this one doesn't look like Roblox, the video must either look like Roblox or Minecraft". It was well made and still wrong: it looked like a mobile-game cartoon.
+Test: take the title off, show a stranger any frame for one second. He must say "Roblox" or "Minecraft" at once. Check it on the first frame and on 6 others. If one fails, the film is not scheduled.
+
+**Roblox style = all of these**
+- The hero is a PLAYER: the blocky plastic human avatar from `backend/plastic` (square arms and legs, cylinder head, printed face, own clothes and hair), at least a quarter of the picture high in most frames. Never an animal, food or a cartoon mascot as hero; those may only be extras.
+- The place is a Roblox GAME: studded baseplate or floating parts under a blue sky, simple flat-coloured plastic bricks with sharp edges, and things every player knows: obby jumps, glowing red kill bricks, checkpoints, trusses and ladders, spinning bars, disappearing platforms, conveyors, a tycoon with buttons and droppers, a disaster map, a tower, a lava floor, hide and seek.
+- The camera is the game's: behind and a little above the player, moving with him.
+- The story is something that happens to a player while playing. No soft round shapes, no toy or food world.
+
+**Minecraft style = all of these**
+- Everything is built of one-metre cubes with 16-pixel textures: grass, dirt, stone, wood, ore, sand, water. Creatures are made of boxes with pixel textures.
+- First person with the block hand (and hotbar and hearts when it fits), or third person behind a blocky player, or a blocky farm animal.
+- The story uses what players do: digging, placing, building, crafting, TNT, water and lava, caves, chests, night, farm animals, traps.
+
+"Totally different every time" means a new story, hero, place, music and ending INSIDE these two looks, never a new look.
+
 ## Owner's rules
 1. No voice, no spoken or captioned words. Only the title lines on top (1-2 lines, 24 characters each).
 2. Nothing may ever stick into anything else, as in the real game. Also check what the program does not know about: a limb in a wall, a foot under the floor, a held thing in a face.
