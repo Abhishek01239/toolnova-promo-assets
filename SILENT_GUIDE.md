@@ -39,7 +39,7 @@ a small monster that moves in / a ghost that is afraid of people / a pet that co
 2. `overlap.py <story>.json .0333` prints "no overlaps", `groups` lists every pair that could touch, and your own eyes find none. Never weaken the check or leave a pair out.
 3. 1080x1920, 60 fps, 18-32 seconds, H.264 with sound, -13 to -16 LUFS.
 4. First second: look at 0, 0.3, 0.6, 1, 2 and 3 s. A stranger sees at once what is strange.
-5. Contact sheet and the fast parts frame by frame: hero visible and not hidden, nobody floats, smooth, nothing black or broken, title readable, story clear without words.
+5. "Something Is KNOCKING Inside The Fridge" (boy and sick frost creature, 2 January) has the right kind of story and look. Do better than it in two points: the hero left the picture twice while the camera moved (at 5 s and 15 s): keep his whole face in the picture all the time; and one calm moment lasted 5 seconds: no calm moment longer than 2.5 seconds. Contact sheet and the fast parts frame by frame: hero visible and not hidden, nobody floats, smooth, nothing black or broken, title readable, story clear without words.
 6. Last frame matches the first, without a fade.
 7. Every visible action has its sound at that moment; the music follows the story; nothing drowns the rest.
 8. At least as good as the approved films. If you would not show it beside them, improve it or schedule nothing and say why.
